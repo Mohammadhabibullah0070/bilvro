@@ -138,13 +138,13 @@ pub trait PeerConnection: Send + Sync {
    - Essential where UDP is blocked/throttled by routers/firewalls or if benchmarks show QUIC CPU overhead prevents meeting the 80% `iperf3` target.
 
 ### ALPN Identifier
-- `b"lanxfer/1"` (negotiated during TLS 1.3 handshake; version mismatch fails cleanly before application data).
+- `b"bilvro/1"` (negotiated during TLS 1.3 handshake; version mismatch fails cleanly before application data).
 
 ---
 
 ## 5. Device Discovery
 
-- **Service type:** `_lanxfer._udp.local.` (primary QUIC) and `_lanxfer._tcp.local.` (TCP fallback).
+- **Service type:** `_bilvro._udp.local.` (primary QUIC) and `_bilvro._tcp.local.` (TCP fallback).
 - **TXT records (non-sensitive metadata only):**
   - `v=1` (protocol version)
   - `id=<short-id>` (non-secret truncated hash of device public key fingerprint for dedup; never trusted for auth!)
@@ -353,7 +353,7 @@ Before trusting `verified_chunks` after restart/disconnect:
 - **Android 17+ (API 37+):** `android.permission.ACCESS_LOCAL_NETWORK` is **mandatory** for raw LAN sockets, `.local` queries, and `NsdManager` (belongs to `NEARBY_DEVICES` group). Failure silently drops packets or yields `EPERM`. Play Console requires a policy declaration. Also acquire a `WifiManager.MulticastLock` only while actively browsing/advertising.
 
 ### iOS Local Network & Background Constraints
-- Must include `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_lanxfer._udp`, `_lanxfer._tcp`) in `Info.plist`.
+- Must include `NSLocalNetworkUsageDescription` and `NSBonjourServices` (`_bilvro._udp`, `_bilvro._tcp`) in `Info.plist`.
 - Multicast entitlement (`com.apple.developer.networking.multicast`) may be required for custom raw multicast beyond standard Bonjour.
 - iOS suspends sockets shortly after entering background; transfers must checkpoint promptly on `sceneDidEnterBackground` and resume gracefully on foreground return.
 

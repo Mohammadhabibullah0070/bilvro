@@ -1,4 +1,4 @@
-// Cloudflare Worker that hands the LanXfer web client short-lived Cloudflare
+// Cloudflare Worker that hands the Bilvro web client short-lived Cloudflare
 // Realtime TURN credentials. The TURN key secret lives only in Worker secrets
 // (TURN_KEY_ID and TURN_KEY_API_TOKEN), never in the public website code.
 //
@@ -9,7 +9,7 @@
 
 const ALLOWED_ORIGINS = new Set([
   "https://bilvro.vercel.app",
-  "https://lanxfer-file-sharing-app-website.vercel.app",
+  "https://bilvro-file-sharing-app-website.vercel.app",
   "null",
 ]);
 

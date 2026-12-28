@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{CoreError, Result};
 
-pub const SERVICE_TYPE_QUIC: &str = "_lanxfer._udp.local.";
-pub const SERVICE_TYPE_TCP: &str = "_lanxfer._tcp.local.";
+pub const SERVICE_TYPE_QUIC: &str = "_bilvro._udp.local.";
+pub const SERVICE_TYPE_TCP: &str = "_bilvro._tcp.local.";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscoveredPeer {
@@ -47,7 +47,7 @@ pub fn advertise(
     let daemon = ServiceDaemon::new()
         .map_err(|e| CoreError::Discovery(format!("mdns daemon init failed: {e}")))?;
     let clean_name = sanitize_display_name(device_name);
-    let host_name = format!("lanxfer-{short_id}.local.");
+    let host_name = format!("bilvro-{short_id}.local.");
     let mut props = HashMap::new();
     props.insert("v".to_owned(), "1".to_owned());
     props.insert("id".to_owned(), short_id.to_owned());

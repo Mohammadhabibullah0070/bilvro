@@ -24,7 +24,7 @@ pub use progress::{ProgressSnapshot, TransferControl, TransferState};
 pub use trust::{PeerTrustStatus, TrustedDevice};
 
 /// ALPN identifier negotiated during TLS 1.3 handshakes.
-pub const ALPN_PROTOCOL: &[u8] = b"lanxfer/1";
+pub const ALPN_PROTOCOL: &[u8] = b"bilvro/1";
 
 /// Default streaming chunk size (4 MiB).
 pub const DEFAULT_CHUNK_SIZE: usize = 4 * 1024 * 1024;

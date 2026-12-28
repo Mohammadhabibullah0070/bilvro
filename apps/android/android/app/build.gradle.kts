@@ -4,12 +4,12 @@ plugins {
 }
 
 android {
-    namespace = "com.lanxfer.app"
+    namespace = "com.bilvro.app"
     compileSdk = 36
     ndkVersion = "30.0.16248370"
 
     defaultConfig {
-        applicationId = "com.lanxfer.app"
+        applicationId = "com.bilvro.app"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

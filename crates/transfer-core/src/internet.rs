@@ -44,9 +44,9 @@ use crate::store::TransferStore;
 use crate::{CoreError, Result};
 
 /// PeerJS room prefix used by the browser `/send` page.
-pub const ROOM_PREFIX: &str = "lanxfer-web-v1-";
+pub const ROOM_PREFIX: &str = "bilvro-web-v1-";
 /// PeerJS ID prefix for native joiners.
-pub const NATIVE_PEER_PREFIX: &str = "lanxfer-native-v1-";
+pub const NATIVE_PEER_PREFIX: &str = "bilvro-native-v1-";
 /// Public PeerJS signaling service.
 pub const PEERJS_HOST: &str = "0.peerjs.com:443";
 /// PeerJS application key.

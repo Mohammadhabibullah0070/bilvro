@@ -1,5 +1,5 @@
 [package]
-name = "lanxfer-ui-preview"
+name = "bilvro-ui-preview"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

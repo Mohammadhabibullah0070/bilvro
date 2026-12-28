@@ -1,4 +1,4 @@
-package com.lanxfer.app
+package com.bilvro.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -47,7 +47,7 @@ class TransferService : Service() {
     }
 
     companion object {
-        const val CHANNEL_ID = "lanxfer_transfers"
+        const val CHANNEL_ID = "bilvro_transfers"
         const val NOTIFICATION_ID = 4201
     }
 }

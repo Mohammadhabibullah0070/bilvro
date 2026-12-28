@@ -63,6 +63,7 @@ export component WarmCard inherits Rectangle {
     border-radius: Tokens.r-card;
     border-width: root.emphasized ? 2px : 1px;
     border-color: root.emphasized ? Tokens.danger : root.border-override;
+    animate background, border-color { duration: Tokens.anim-fast; }
 }
 
 // Status badge — ALWAYS displays icon + text (never color alone).
@@ -324,7 +325,9 @@ export component ProgressTrack inherits Rectangle {
         height: parent.height;
         width: parent.width * Math.clamp(root.progress, 0.0, 1.0);
         border-radius: Tokens.r-pill;
-        background: root.fill-color;
+        background: root.fill-color == Tokens.accent
+            ? @linear-gradient(90deg, Tokens.accent 0%, Tokens.accent-2 100%)
+            : @linear-gradient(90deg, root.fill-color 0%, root.fill-color 100%);
         animate width { duration: Tokens.anim-normal; easing: ease-out; }
     }
 }

@@ -12,8 +12,8 @@ use zeroize::Zeroize;
 
 use crate::{CoreError, Result};
 
-const ID_INITIATOR: &[u8] = b"lanxfer-pair-initiator-v1";
-const ID_RESPONDER: &[u8] = b"lanxfer-pair-responder-v1";
+const ID_INITIATOR: &[u8] = b"bilvro-pair-initiator-v1";
+const ID_RESPONDER: &[u8] = b"bilvro-pair-responder-v1";
 
 /// Derived shared key material from a completed SPAKE2 exchange (zeroized on drop).
 #[derive(Zeroize)]
@@ -26,7 +26,7 @@ impl PakeSharedKey {
     /// Compute a confirmation tag bound to a role label for explicit key confirmation.
     pub fn confirmation_tag(&self, role: &[u8]) -> [u8; 32] {
         let mut h = blake3::Hasher::new();
-        h.update(b"lanxfer-pake-confirm-v1");
+        h.update(b"bilvro-pake-confirm-v1");
         h.update(role);
         h.update(&self.bytes);
         *h.finalize().as_bytes()

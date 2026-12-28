@@ -9,7 +9,7 @@ use thiserror::Error;
 use transfer_core::identity::{DeviceIdentity, fingerprint_of_cert};
 
 #[cfg(windows)]
-const KEYRING_SERVICE: &str = "com.lanxfer.app";
+const KEYRING_SERVICE: &str = "com.bilvro.app";
 #[cfg(windows)]
 const KEYRING_ACCOUNT: &str = "device-identity-key";
 
@@ -38,19 +38,19 @@ pub fn app_data_dir() -> PathBuf {
     #[cfg(windows)]
     {
         if let Some(base) = std::env::var_os("LOCALAPPDATA") {
-            return PathBuf::from(base).join("LanXfer");
+            return PathBuf::from(base).join("Bilvro");
         }
     }
     #[cfg(not(windows))]
     {
         if let Some(base) = std::env::var_os("XDG_DATA_HOME") {
-            return PathBuf::from(base).join("lanxfer");
+            return PathBuf::from(base).join("bilvro");
         }
         if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home).join(".local/share/lanxfer");
+            return PathBuf::from(home).join(".local/share/bilvro");
         }
     }
-    std::env::temp_dir().join("lanxfer-data")
+    std::env::temp_dir().join("bilvro-data")
 }
 
 /// Default destination directory for received files.
@@ -58,23 +58,23 @@ pub fn default_receive_dir() -> PathBuf {
     #[cfg(windows)]
     {
         if let Some(profile) = std::env::var_os("USERPROFILE") {
-            return PathBuf::from(profile).join("Downloads").join("LanXfer");
+            return PathBuf::from(profile).join("Downloads").join("Bilvro");
         }
     }
     #[cfg(not(windows))]
     {
         if let Some(home) = std::env::var_os("HOME") {
-            return PathBuf::from(home).join("Downloads/LanXfer");
+            return PathBuf::from(home).join("Downloads/Bilvro");
         }
     }
-    std::env::temp_dir().join("lanxfer-received")
+    std::env::temp_dir().join("bilvro-received")
 }
 
 /// Human-friendly default device name.
 pub fn default_device_name() -> String {
     std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| format!("LanXfer-{}", std::env::consts::OS))
+        .unwrap_or_else(|_| format!("Bilvro-{}", std::env::consts::OS))
 }
 
 /// Load the persistent Ed25519 device identity or generate & store one.
@@ -182,7 +182,7 @@ pub fn notify_user(title: &str, body: &str) {
         let body_owned = body.to_owned();
         std::thread::spawn(move || {
             let _ = notify_rust::Notification::new()
-                .appname("LanXfer")
+                .appname("Bilvro")
                 .summary(&title_owned)
                 .body(&body_owned)
                 .show();

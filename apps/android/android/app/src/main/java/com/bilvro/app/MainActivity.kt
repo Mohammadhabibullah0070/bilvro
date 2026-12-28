@@ -1,7 +1,8 @@
-package com.lanxfer.app
+package com.bilvro.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.NativeActivity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,6 +16,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.DocumentsContract
@@ -26,28 +28,137 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
+import java.util.ArrayDeque
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Minimal Kotlin shim around the Rust Slint NativeActivity (`liblanxfer_android.so`).
+ * Minimal Kotlin shim around the Rust Slint NativeActivity (`libbilvro_android.so`).
  * Responsibilities:
  *  - Request modern runtime permissions (Nearby Wi-Fi, Notifications, ACCESS_LOCAL_NETWORK on API 37+)
  *  - Acquire/release WifiManager.MulticastLock only while the app is active in foreground
- *  - Bridge Storage Access Framework (SAF) file/folder pickers to Rust by streaming URIs into
- *    app-private cacheDir/outbox/<session>/ (bounded 256 KiB buffer, never loads files into RAM)
+ *  - Bridge Storage Access Framework (SAF) file/folder pickers to Rust instantaneously by
+ *    recording metadata-only references at pick time and lazily staging into app-private
+ *    cacheDir/outbox/<session>/ when the user taps Send (1 MiB streaming buffer, iterative tree walk)
  *  - Bridge Clipboard, TransferService foreground notifications, and user notifications
  */
 class MainActivity : NativeActivity() {
+    private data class PendingEntry(
+        val uri: Uri,
+        val isTree: Boolean,
+        val displayName: String,
+        val sizeBytes: Long
+    )
+
     private var multicastLock: WifiManager.MulticastLock? = null
+    private val pendingUris = ConcurrentHashMap<String, PendingEntry>()
+    private val nextPendingId = AtomicLong(1)
 
     private external fun nativeOnPickedPaths(joinedPaths: String)
     private external fun nativeOnDestFolderChanged(displayLabel: String)
     private external fun nativeOnQrScanned(rawPayload: String)
+    private external fun nativeOnStatusMessage(message: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestLanPermissions()
         ensureNotifyChannel()
+        maybePromptAllFilesAccess()
         handleShareIntent(intent)
+    }
+
+    private fun hasAllFilesAccess(): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    }
+
+    private fun maybePromptAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || hasAllFilesAccess()) return
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ASKED_ALL_FILES, false)) return
+        prefs.edit().putBoolean(KEY_ASKED_ALL_FILES, true).apply()
+        runOnUiThread {
+            try {
+                AlertDialog.Builder(this)
+                    .setTitle("Enable instant file sending?")
+                    .setMessage(
+                        "Allow Bilvro to read your files directly so large videos and nested folders " +
+                            "send instantly without making extra temporary copies."
+                    )
+                    .setPositiveButton("Allow") { _, _ ->
+                        requestAllFilesAccess()
+                    }
+                    .setNegativeButton("Not now", null)
+                    .show()
+            } catch (e: Exception) {
+                Log.d("Bilvro", "All files dialog failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || hasAllFilesAccess()) return
+        try {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun resolveDirectPath(uri: Uri, isTree: Boolean): String? {
+        if (!hasAllFilesAccess()) return null
+        return try {
+            val candidate = when (uri.scheme) {
+                "file" -> uri.path
+                "content" -> when (uri.authority) {
+                    "com.android.externalstorage.documents" -> {
+                        val docId = if (isTree) {
+                            DocumentsContract.getTreeDocumentId(uri)
+                        } else {
+                            DocumentsContract.getDocumentId(uri)
+                        }
+                        val split = docId.split(":", limit = 2)
+                        val type = split.getOrNull(0).orEmpty()
+                        val rel = split.getOrNull(1).orEmpty().trimStart('/')
+                        when {
+                            type.equals("primary", ignoreCase = true) -> {
+                                val root = Environment.getExternalStorageDirectory().absolutePath
+                                if (rel.isEmpty()) root else "$root/$rel"
+                            }
+                            type.isNotEmpty() -> {
+                                if (rel.isEmpty()) "/storage/$type" else "/storage/$type/$rel"
+                            }
+                            else -> null
+                        }
+                    }
+                    "com.android.providers.downloads.documents" -> {
+                        val docId = DocumentsContract.getDocumentId(uri)
+                        if (docId.startsWith("raw:")) {
+                            docId.removePrefix("raw:")
+                        } else {
+                            null
+                        }
+                    }
+                    else -> null
+                }
+                else -> null
+            } ?: return null
+
+            val f = File(candidate)
+            if (f.exists() && f.canRead() && (isTree == f.isDirectory)) {
+                f.absolutePath
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.d("Bilvro", "resolveDirectPath failed for $uri: ${e.message}")
+            null
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -79,9 +190,11 @@ class MainActivity : NativeActivity() {
                 if (list != null) uris.addAll(list)
             }
             if (uris.isNotEmpty()) {
-                val staged = stageFileUris(uris)
-                if (staged.isNotEmpty()) {
-                    nativeOnPickedPaths(staged.joinToString("\n"))
+                val refs = registerFileUris(uris)
+                if (refs.isNotEmpty()) {
+                    nativeOnPickedPaths(refs.joinToString("\n"))
+                } else {
+                    nativeOnStatusMessage("Could not read the shared items")
                 }
             }
         }.start()
@@ -106,7 +219,10 @@ class MainActivity : NativeActivity() {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "*/*"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                )
             }
             @Suppress("DEPRECATION")
             startActivityForResult(Intent.createChooser(intent, "Select files to send"), REQ_PICK_FILES)
@@ -117,7 +233,10 @@ class MainActivity : NativeActivity() {
     fun pickFolder() {
         runOnUiThread {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                )
             }
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQ_PICK_FOLDER)
@@ -269,7 +388,7 @@ class MainActivity : NativeActivity() {
     fun copyToClipboard(text: String) {
         runOnUiThread {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            cm?.setPrimaryClip(ClipData.newPlainText("LanXfer", text))
+            cm?.setPrimaryClip(ClipData.newPlainText("Bilvro", text))
         }
     }
 
@@ -366,7 +485,7 @@ class MainActivity : NativeActivity() {
 
     @Suppress("unused")
     fun logDebug(message: String) {
-        Log.d("LanXfer", message)
+        Log.d("Bilvro", message)
     }
 
     @Suppress("unused")
@@ -440,9 +559,11 @@ class MainActivity : NativeActivity() {
                 } ?: data.data?.let { uris.add(it) }
                 if (uris.isNotEmpty()) {
                     Thread {
-                        val staged = stageFileUris(uris)
-                        if (staged.isNotEmpty()) {
-                            nativeOnPickedPaths(staged.joinToString("\n"))
+                        val refs = registerFileUris(uris)
+                        if (refs.isNotEmpty()) {
+                            nativeOnPickedPaths(refs.joinToString("\n"))
+                        } else {
+                            nativeOnStatusMessage("Could not add selected files")
                         }
                     }.start()
                 }
@@ -450,9 +571,11 @@ class MainActivity : NativeActivity() {
             REQ_PICK_FOLDER -> {
                 val treeUri = data.data ?: return
                 Thread {
-                    val stagedDir = stageTreeUri(treeUri)
-                    if (stagedDir != null) {
-                        nativeOnPickedPaths(stagedDir.absolutePath)
+                    val ref = registerTreeUri(treeUri)
+                    if (ref != null) {
+                        nativeOnPickedPaths(ref)
+                    } else {
+                        nativeOnStatusMessage("Could not read selected folder")
                     }
                 }.start()
             }
@@ -478,109 +601,317 @@ class MainActivity : NativeActivity() {
         }
     }
 
-    private fun stageFileUris(uris: List<Uri>): List<String> {
-        val sessionDir = File(cacheDir, "outbox/s_${System.currentTimeMillis()}").apply { mkdirs() }
-        val result = mutableListOf<String>()
-        val buf = ByteArray(256 * 1024)
-        for (uri in uris) {
-            val rawName = queryDisplayName(uri) ?: "file_${result.size}"
-            val safeName = sanitizeSegment(rawName)
-            var outFile = File(sessionDir, safeName)
-            var idx = 1
-            while (outFile.exists()) {
-                val dot = safeName.lastIndexOf('.')
-                outFile = if (dot > 0) {
-                    File(sessionDir, "${safeName.substring(0, dot)}_$idx${safeName.substring(dot)}")
-                } else {
-                    File(sessionDir, "${safeName}_$idx")
-                }
-                idx++
-            }
-            try {
-                contentResolver.openInputStream(uri)?.use { input ->
-                    outFile.outputStream().use { output ->
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n <= 0) break
-                            output.write(buf, 0, n)
-                        }
-                    }
-                }
-                if (outFile.exists()) result.add(outFile.absolutePath)
-            } catch (_: Exception) {
-                outFile.delete()
-            }
+    private fun tryTakePersistableRead(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+            // Some providers (e.g. Share Sheet grants) do not support persistable permissions;
+            // the temporary read grant remains valid for this process/activity session.
         }
-        return result
     }
 
-    private fun stageTreeUri(treeUri: Uri): File? {
+    private fun registerFileUris(uris: List<Uri>): List<String> {
+        val refs = mutableListOf<String>()
+        var directCount = 0
+        for (uri in uris) {
+            val direct = resolveDirectPath(uri, isTree = false)
+            if (direct != null) {
+                refs.add(direct)
+                directCount++
+                continue
+            }
+            tryTakePersistableRead(uri)
+            val id = "f${nextPendingId.getAndIncrement()}"
+            val meta = queryFileMeta(uri)
+            val displayName = sanitizeDisplayName(meta.first ?: "file_${refs.size + 1}")
+            val sizeBytes = meta.second.coerceAtLeast(0L)
+            pendingUris[id] = PendingEntry(
+                uri = uri,
+                isTree = false,
+                displayName = displayName,
+                sizeBytes = sizeBytes
+            )
+            refs.add("saf_ref:$id|f|$sizeBytes|$displayName")
+        }
+        Log.d("Bilvro", "Registered ${refs.size} file(s) (direct=$directCount, saf=${refs.size - directCount})")
+        return refs
+    }
+
+    private fun registerTreeUri(treeUri: Uri): String? {
+        val direct = resolveDirectPath(treeUri, isTree = true)
+        if (direct != null) {
+            Log.d("Bilvro", "Resolved folder directly (zero-copy): $direct")
+            return direct
+        }
+        tryTakePersistableRead(treeUri)
         val rootId = try {
             DocumentsContract.getTreeDocumentId(treeUri)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.d("Bilvro", "getTreeDocumentId failed for $treeUri: ${e.message}")
             return null
         }
-        val rootName = sanitizeSegment(rootId.substringAfterLast(':').substringAfterLast('/').ifBlank { "Folder" })
-        val outRoot = File(cacheDir, "outbox/d_${System.currentTimeMillis()}/$rootName").apply { mkdirs() }
-        val buf = ByteArray(256 * 1024)
-        copyDocumentTreeRecursive(treeUri, rootId, outRoot, buf, 0)
-        return outRoot
+        val rootDocName = try {
+            val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+            queryFileMeta(docUri).first
+        } catch (_: Exception) {
+            null
+        }
+        val fallbackName = rootId.substringAfterLast(':').substringAfterLast('/').ifBlank { "Folder" }
+        val displayName = sanitizeDisplayName(rootDocName ?: fallbackName)
+        val id = "d${nextPendingId.getAndIncrement()}"
+        pendingUris[id] = PendingEntry(
+            uri = treeUri,
+            isTree = true,
+            displayName = displayName,
+            sizeBytes = 0L
+        )
+        Log.d("Bilvro", "Registered folder ref $id ($displayName) via SAF fallback")
+        return "saf_ref:$id|d|0|$displayName"
     }
 
-    private fun copyDocumentTreeRecursive(
-        treeUri: Uri,
-        docId: String,
-        targetDir: File,
-        buf: ByteArray,
-        depth: Int
-    ) {
-        if (depth > 32) return
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+    @Suppress("unused")
+    fun removePendingUri(id: String) {
+        pendingUris.remove(id)
+    }
+
+    @Suppress("unused")
+    fun clearPendingUris() {
+        pendingUris.clear()
+    }
+
+    @Suppress("unused")
+    fun stagePendingUri(id: String): String {
+        val entry = pendingUris[id]
+        if (entry == null) {
+            Log.d("Bilvro", "stagePendingUri: missing pending id=$id")
+            return ""
+        }
+        val direct = resolveDirectPath(entry.uri, entry.isTree)
+        if (direct != null) {
+            Log.d("Bilvro", "Zero-copy direct path for $id: $direct")
+            return direct
+        }
+        return if (entry.isTree) {
+            stageTreeUri(entry.uri, entry.displayName)?.absolutePath ?: ""
+        } else {
+            stageSingleFileUri(entry.uri, entry.displayName, entry.sizeBytes) ?: ""
+        }
+    }
+
+    private fun stageSingleFileUri(uri: Uri, rawName: String, expectedSize: Long): String? {
+        val outboxDir = File(cacheDir, "outbox/s_${System.currentTimeMillis()}_${nextPendingId.getAndIncrement()}").apply {
+            mkdirs()
+        }
+        val safeName = sanitizeSegment(rawName)
+        val outFile = uniqueFileIn(outboxDir, safeName)
+
+        if (expectedSize > 0L) {
+            val avail = try {
+                StatFs(outboxDir.absolutePath).availableBytes
+            } catch (_: Exception) {
+                -1L
+            }
+            if (avail in 1 until expectedSize) {
+                Log.d("Bilvro", "Not enough cache space for $safeName (need $expectedSize, avail $avail)")
+                nativeOnStatusMessage("Not enough storage space to prepare $safeName")
+                outboxDir.deleteRecursively()
+                return null
+            }
+        }
+
+        val buf = ByteArray(1024 * 1024)
+        return try {
+            val input = contentResolver.openInputStream(uri)
+            if (input == null) {
+                Log.d("Bilvro", "openInputStream returned null for $uri ($safeName)")
+                nativeOnStatusMessage("Could not open $safeName")
+                outboxDir.deleteRecursively()
+                return null
+            }
+            input.use { src ->
+                outFile.outputStream().use { dst ->
+                    while (true) {
+                        val n = src.read(buf)
+                        if (n <= 0) break
+                        dst.write(buf, 0, n)
+                    }
+                }
+            }
+            if (outFile.exists()) {
+                Log.d("Bilvro", "Staged file $safeName (${outFile.length()} bytes)")
+                outFile.absolutePath
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            Log.d("Bilvro", "Failed staging file $safeName: ${e.javaClass.simpleName}: ${e.message}")
+            nativeOnStatusMessage("Failed preparing $safeName: ${e.message ?: "read error"}")
+            outFile.delete()
+            outboxDir.deleteRecursively()
+            null
+        }
+    }
+
+    private fun stageTreeUri(treeUri: Uri, preferredRootName: String): File? {
+        val rootId = try {
+            DocumentsContract.getTreeDocumentId(treeUri)
+        } catch (e: Exception) {
+            Log.d("Bilvro", "stageTreeUri getTreeDocumentId failed: ${e.message}")
+            nativeOnStatusMessage("Could not read folder contents")
+            return null
+        }
+        val rootName = sanitizeSegment(preferredRootName.ifBlank { "Folder" })
+        val outRoot = File(
+            cacheDir,
+            "outbox/d_${System.currentTimeMillis()}_${nextPendingId.getAndIncrement()}/$rootName"
+        ).apply { mkdirs() }
+
+        val buf = ByteArray(1024 * 1024)
+        val stack = ArrayDeque<Pair<String, File>>()
+        val visited = HashSet<String>()
+        stack.addLast(Pair(rootId, outRoot))
+        visited.add(rootId)
+
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE
         )
-        try {
-            contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    val childId = cursor.getString(0) ?: continue
-                    val name = sanitizeSegment(cursor.getString(1) ?: childId.substringAfterLast('/'))
-                    val mime = cursor.getString(2) ?: ""
-                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        val sub = File(targetDir, name).apply { mkdirs() }
-                        copyDocumentTreeRecursive(treeUri, childId, sub, buf, depth + 1)
-                    } else {
-                        val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
-                        val outFile = File(targetDir, name)
-                        try {
-                            contentResolver.openInputStream(childUri)?.use { input ->
-                                outFile.outputStream().use { output ->
-                                    while (true) {
-                                        val n = input.read(buf)
-                                        if (n <= 0) break
-                                        output.write(buf, 0, n)
+        var filesCopied = 0
+        var filesFailed = 0
+        var dirsVisited = 0
+
+        nativeOnStatusMessage("Preparing folder $rootName…")
+
+        while (stack.isNotEmpty()) {
+            val (docId, targetDir) = stack.removeLast()
+            dirsVisited++
+            val childrenUri = try {
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+            } catch (e: Exception) {
+                Log.d("Bilvro", "buildChildDocumentsUriUsingTree failed for $docId: ${e.message}")
+                continue
+            }
+            try {
+                val cursor = contentResolver.query(childrenUri, projection, null, null, null)
+                if (cursor == null) {
+                    Log.d("Bilvro", "query returned null cursor for $childrenUri")
+                    continue
+                }
+                cursor.use { c ->
+                    val idIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                    val nameIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeIdx = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    while (c.moveToNext()) {
+                        val childId = if (idIdx >= 0) c.getString(idIdx) else null
+                        if (childId.isNullOrEmpty()) continue
+                        val rawName = (if (nameIdx >= 0) c.getString(nameIdx) else null)
+                            ?: childId.substringAfterLast('/')
+                        val name = sanitizeSegment(rawName)
+                        val mime = (if (mimeIdx >= 0) c.getString(mimeIdx) else null).orEmpty()
+
+                        if (mime.equals(DocumentsContract.Document.MIME_TYPE_DIR, ignoreCase = true)) {
+                            if (visited.add(childId)) {
+                                val subDir = uniqueDirIn(targetDir, name).apply { mkdirs() }
+                                stack.addLast(Pair(childId, subDir))
+                            }
+                        } else {
+                            val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                            val outFile = uniqueFileIn(targetDir, name)
+                            try {
+                                val input = contentResolver.openInputStream(childUri)
+                                if (input == null) {
+                                    filesFailed++
+                                    Log.d("Bilvro", "openInputStream null for $childId ($name)")
+                                    continue
+                                }
+                                input.use { src ->
+                                    outFile.outputStream().use { dst ->
+                                        while (true) {
+                                            val n = src.read(buf)
+                                            if (n <= 0) break
+                                            dst.write(buf, 0, n)
+                                        }
                                     }
                                 }
+                                filesCopied++
+                                if (filesCopied % 10 == 0) {
+                                    nativeOnStatusMessage("Preparing $rootName ($filesCopied files)…")
+                                }
+                            } catch (e: Exception) {
+                                filesFailed++
+                                outFile.delete()
+                                Log.d("Bilvro", "Failed copying $name ($childId): ${e.javaClass.simpleName}: ${e.message}")
                             }
-                        } catch (_: Exception) {
-                            outFile.delete()
                         }
                     }
                 }
+            } catch (e: Exception) {
+                Log.d("Bilvro", "Query failed for folder $docId: ${e.javaClass.simpleName}: ${e.message}")
             }
-        } catch (_: Exception) {
         }
+
+        Log.d("Bilvro", "Staged folder $rootName: dirs=$dirsVisited copied=$filesCopied failed=$filesFailed")
+        if (filesCopied == 0 && filesFailed > 0) {
+            nativeOnStatusMessage("Could not read files in $rootName")
+            outRoot.deleteRecursively()
+            return null
+        }
+        return outRoot
     }
 
-    private fun queryDisplayName(uri: Uri): String? {
-        return try {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
+    private fun uniqueFileIn(dir: File, safeName: String): File {
+        var outFile = File(dir, safeName)
+        var idx = 1
+        while (outFile.exists()) {
+            val dot = safeName.lastIndexOf('.')
+            outFile = if (dot > 0) {
+                File(dir, "${safeName.substring(0, dot)}_$idx${safeName.substring(dot)}")
+            } else {
+                File(dir, "${safeName}_$idx")
             }
-        } catch (_: Exception) {
-            null
+            idx++
         }
+        return outFile
+    }
+
+    private fun uniqueDirIn(dir: File, safeName: String): File {
+        var outDir = File(dir, safeName)
+        var idx = 1
+        while (outDir.exists() && !outDir.isDirectory) {
+            outDir = File(dir, "${safeName}_$idx")
+            idx++
+        }
+        return outDir
+    }
+
+    private fun queryFileMeta(uri: Uri): Pair<String?, Long> {
+        var name: String? = null
+        var size = -1L
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (nameIdx >= 0 && !c.isNull(nameIdx)) name = c.getString(nameIdx)
+                    if (sizeIdx >= 0 && !c.isNull(sizeIdx)) size = c.getLong(sizeIdx)
+                }
+            }
+        } catch (e: Exception) {
+            Log.d("Bilvro", "queryFileMeta failed for $uri: ${e.message}")
+        }
+        return Pair(name, size)
+    }
+
+    private fun sanitizeDisplayName(name: String): String {
+        val cleaned = name.replace(Regex("[\\r\\n]+"), " ").trim()
+        return if (cleaned.isEmpty()) "item" else cleaned
     }
 
     private fun sanitizeSegment(name: String): String {
@@ -626,7 +957,7 @@ class MainActivity : NativeActivity() {
     private fun acquireMulticastLock() {
         if (multicastLock == null) {
             val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            multicastLock = wifi?.createMulticastLock("lanxfer_mdns")?.apply {
+            multicastLock = wifi?.createMulticastLock("bilvro_mdns")?.apply {
                 setReferenceCounted(false)
             }
         }
@@ -639,17 +970,18 @@ class MainActivity : NativeActivity() {
 
     companion object {
         init {
-            // Register liblanxfer_android.so with the Java classloader so Kotlin `external fun`
+            // Register libbilvro_android.so with the Java classloader so Kotlin `external fun`
             // callbacks (nativeOnPickedPaths, nativeOnDestFolderChanged) resolve cleanly.
             // NativeActivity's internal dlopen() does not register libraries for JNI lookup.
-            System.loadLibrary("lanxfer_android")
+            System.loadLibrary("bilvro_android")
         }
 
         private const val REQ_PICK_FILES = 2001
         private const val REQ_PICK_FOLDER = 2002
         private const val REQ_PICK_DEST = 2003
-        private const val NOTIFY_CHANNEL_ID = "lanxfer_alerts"
-        private const val PREFS_NAME = "lanxfer_prefs"
+        private const val NOTIFY_CHANNEL_ID = "bilvro_alerts"
+        private const val PREFS_NAME = "bilvro_prefs"
         private const val KEY_DEST_TREE_URI = "dest_tree_uri"
+        private const val KEY_ASKED_ALL_FILES = "asked_all_files"
     }
 }

@@ -40,7 +40,7 @@ mod tests {
     #[test]
     fn generates_unique_keep_both_name() {
         let dir = std::env::temp_dir().join(format!(
-            "lanxfer-conflict-{}",
+            "bilvro-conflict-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_nanos())

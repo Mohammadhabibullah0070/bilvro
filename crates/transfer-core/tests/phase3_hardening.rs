@@ -15,7 +15,7 @@ fn temp_dir(label: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("lanxfer-p3h-{label}-{ns:x}"))
+    std::env::temp_dir().join(format!("bilvro-p3h-{label}-{ns:x}"))
 }
 
 #[tokio::test]
@@ -48,7 +48,7 @@ async fn cancels_transfer_mid_flight_via_control_token() {
         let _ = recv_batch_quic(&conn, &recv, &store, &cfg_s, "peer", None).await;
     });
 
-    let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let control = TransferControl::new();
     let ctrl_cancel = control.clone();
     // Pause then cancel promptly.
@@ -152,7 +152,7 @@ async fn runs_two_concurrent_batch_transfers() {
             (summary, conn)
         });
 
-        let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+        let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
         let sent = send_batch_quic(&conn, tx_id, &[src], "cli", &cfg, &TransferControl::new(), None)
             .await
             .unwrap();
@@ -212,7 +212,7 @@ async fn transfers_10000_small_files() {
     });
 
     let started = std::time::Instant::now();
-    let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let sent = send_batch_quic(&conn, "tx-10k", &[src], "cli", &cfg, &TransferControl::new(), None)
         .await
         .unwrap();

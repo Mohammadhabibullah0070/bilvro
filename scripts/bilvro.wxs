@@ -1,26 +1,26 @@
-<!-- WiX Toolset v4+ MSI installer definition for LanXfer (Windows x64) -->
-<!-- Build once WiX v4 is installed: wix build scripts\lanxfer.wxs -arch x64 -o dist\LanXfer-0.1.0-x64.msi -->
+<!-- WiX Toolset v4+ MSI installer definition for Bilvro (Windows x64) -->
+<!-- Build once WiX v4 is installed: wix build scripts\bilvro.wxs -arch x64 -o dist\Bilvro-0.1.0-x64.msi -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="LanXfer"
-           Manufacturer="LanXfer"
+  <Package Name="Bilvro"
+           Manufacturer="Bilvro"
            Version="0.1.0"
            UpgradeCode="8A6E4D12-5B7C-4F9A-9D31-2C6E8F1A4B70"
            Scope="perUser">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of LanXfer is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Bilvro is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
-    <Icon Id="LanXferIcon" SourceFile="..\apps\app\assets\lanxfer.ico" />
-    <Property Id="ARPPRODUCTICON" Value="LanXferIcon" />
+    <Icon Id="BilvroIcon" SourceFile="..\apps\app\assets\bilvro.ico" />
+    <Property Id="ARPPRODUCTICON" Value="BilvroIcon" />
 
     <StandardDirectory Id="LocalAppDataFolder">
-      <Directory Id="INSTALLFOLDER" Name="Programs\LanXfer">
+      <Directory Id="INSTALLFOLDER" Name="Programs\Bilvro">
         <Component Id="MainExecutable" Guid="B3E91F04-7C2A-4D58-8E11-5F2A9C3D7B61">
-          <File Id="LanXferExe" Source="..\target\release\lan-transfer-app.exe" KeyPath="yes">
+          <File Id="BilvroExe" Source="..\target\release\lan-transfer-app.exe" KeyPath="yes">
             <Shortcut Id="StartMenuShortcut"
                       Directory="ProgramMenuFolder"
-                      Name="LanXfer"
+                      Name="Bilvro"
                       Description="Direct Encrypted LAN File Transfer"
-                      Icon="LanXferIcon"
+                      Icon="BilvroIcon"
                       Advertise="yes" />
           </File>
         </Component>
@@ -30,7 +30,7 @@
       </Directory>
     </StandardDirectory>
 
-    <Feature Id="ProductFeature" Title="LanXfer" Level="1">
+    <Feature Id="ProductFeature" Title="Bilvro" Level="1">
       <ComponentRef Id="MainExecutable" />
       <ComponentRef Id="CliExecutable" />
     </Feature>

@@ -51,7 +51,7 @@ pub async fn connect_tcp_tls(
     let connector = TlsConnector::from(Arc::new(tls_cfg));
     let tcp = TcpStream::connect(addr).await?;
     let _ = tcp.set_nodelay(true);
-    let server_name = ServerName::try_from("lanxfer")
+    let server_name = ServerName::try_from("bilvro")
         .map_err(|e| CoreError::Tls(format!("invalid server name: {e}")))?;
     let tls = connector
         .connect(server_name, tcp)

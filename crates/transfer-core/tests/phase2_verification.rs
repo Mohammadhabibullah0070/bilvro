@@ -12,7 +12,7 @@ fn unique_temp_dir(label: &str) -> std::path::PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("lanxfer-{label}-{ns:x}"))
+    std::env::temp_dir().join(format!("bilvro-{label}-{ns:x}"))
 }
 
 async fn write_pattern_file(path: &std::path::Path, size: usize) -> Vec<u8> {
@@ -91,7 +91,7 @@ async fn resumes_from_verified_sqlite_checkpoints() {
         (summary, conn)
     });
 
-    let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let sent = send_file_quic(&conn, tx_id, &src, "client", chunk_size)
         .await
         .unwrap();
@@ -178,7 +178,7 @@ async fn detects_corrupted_part_chunk_and_resends() {
         (summary, conn)
     });
 
-    let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let sent = send_file_quic(&conn, tx_id, &src, "client", chunk_size)
         .await
         .unwrap();
@@ -251,7 +251,7 @@ async fn invalidates_checkpoints_when_source_mtime_changes() {
         (summary, conn)
     });
 
-    let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let sent = send_file_quic(&conn, tx_id, &src, "client", chunk_size)
         .await
         .unwrap();
@@ -267,7 +267,7 @@ async fn invalidates_checkpoints_when_source_mtime_changes() {
 #[test]
 fn mdns_advertise_and_browse_roundtrip() {
     let short_id = "ph2test1";
-    let (daemon, _fullname) = discovery::advertise("LanXferSpike", short_id, 49152).unwrap();
+    let (daemon, _fullname) = discovery::advertise("BilvroSpike", short_id, 49152).unwrap();
     let peers = discovery::browse_once(Duration::from_secs(3)).unwrap();
     let _ = daemon.shutdown();
     println!("Discovered {} peer(s): {:?}", peers.len(), peers);

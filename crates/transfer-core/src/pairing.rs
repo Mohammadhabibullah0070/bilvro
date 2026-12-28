@@ -48,7 +48,7 @@ impl PairingToken {
         if trimmed.len() != 4 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
             return Err(CoreError::Protocol("pairing code must be exactly 4 digits".into()));
         }
-        let derived = blake3::derive_key("lanxfer-pair-pin-v1", trimmed.as_bytes());
+        let derived = blake3::derive_key("bilvro-pair-pin-v1", trimmed.as_bytes());
         let mut bytes = [0u8; 16];
         bytes.copy_from_slice(&derived[..16]);
         Ok(Self { bytes })
@@ -150,7 +150,7 @@ impl QrPairingOffer {
         Ok((offer, token, pin))
     }
 
-    /// Encode as a compact `lanxfer://pair?...` URI for fast, low-density QR scanning.
+    /// Encode as a compact `bilvro://pair?...` URI for fast, low-density QR scanning.
     pub fn encode_compact_qr(&self, pin: &str) -> String {
         let addr = self
             .addrs
@@ -167,7 +167,7 @@ impl QrPairingOffer {
             .collect::<String>()
             .replace(' ', "_");
         format!(
-            "lanxfer://pair?c={}&a={}&f={}&e={}&n={}",
+            "bilvro://pair?c={}&a={}&f={}&e={}&n={}",
             pin.trim(),
             addr,
             self.fingerprint_hex,
@@ -180,18 +180,18 @@ impl QrPairingOffer {
         Ok(serde_json::to_string(self)?)
     }
 
-    /// Parse either a compact `lanxfer://pair?...` URI or a legacy JSON offer.
+    /// Parse either a compact `bilvro://pair?...` URI or a legacy JSON offer.
     pub fn parse_qr_payload(raw: &str) -> Result<Self> {
         let trimmed = raw.trim();
         if trimmed.len() > 4096 {
             return Err(CoreError::LimitExceeded("QR pairing payload too large".into()));
         }
-        if let Some(query) = trimmed.strip_prefix("lanxfer://pair?") {
+        if let Some(query) = trimmed.strip_prefix("bilvro://pair?") {
             let mut pin = "";
             let mut addr_str = "";
             let mut fp_hex = "";
             let mut exp_str = "";
-            let mut name = "LanXfer Device";
+            let mut name = "Bilvro Device";
             for part in query.split('&') {
                 if let Some((k, v)) = part.split_once('=') {
                     match k {

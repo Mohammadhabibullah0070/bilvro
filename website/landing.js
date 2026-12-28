@@ -4,7 +4,7 @@
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // 1. Theme toggle (preserves existing localStorage key)
-  const saved = localStorage.getItem("lanxfer-theme");
+  const saved = localStorage.getItem("bilvro-theme");
   if (saved === "light" || saved === "dark") {
     html.setAttribute("data-theme", saved);
   }
@@ -13,7 +13,7 @@
     themeBtn.addEventListener("click", () => {
       const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
       html.setAttribute("data-theme", next);
-      localStorage.setItem("lanxfer-theme", next);
+      localStorage.setItem("bilvro-theme", next);
     });
   }
 

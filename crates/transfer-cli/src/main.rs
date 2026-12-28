@@ -43,10 +43,10 @@ impl From<ConflictArg> for ConflictPolicy {
 enum Command {
     /// Generate an ephemeral Ed25519 identity and print its BLAKE3 fingerprint.
     Identity {
-        #[arg(long, default_value = "lanxfer-cli")]
+        #[arg(long, default_value = "bilvro-cli")]
         name: String,
     },
-    /// Browse for nearby _lanxfer._udp.local. services via mDNS.
+    /// Browse for nearby _bilvro._udp.local. services via mDNS.
     Discover {
         #[arg(long, default_value_t = 3)]
         seconds: u64,
@@ -59,7 +59,7 @@ enum Command {
         dest: PathBuf,
         #[arg(long, default_value = "recv-state.db")]
         db: PathBuf,
-        #[arg(long, default_value = "lanxfer-recv")]
+        #[arg(long, default_value = "bilvro-recv")]
         name: String,
         #[arg(long, default_value_t = false)]
         advertise: bool,
@@ -76,7 +76,7 @@ enum Command {
         peer_fingerprint: Option<String>,
         #[arg(long)]
         transfer_id: Option<String>,
-        #[arg(long, default_value = "lanxfer-send")]
+        #[arg(long, default_value = "bilvro-send")]
         name: String,
         #[arg(long, default_value_t = DEFAULT_CHUNK_SIZE)]
         chunk_size: usize,
@@ -180,7 +180,7 @@ async fn main() -> Result<()> {
                 None => None,
             };
             let ep = bind_client(expected)?;
-            let conn = ep.connect(addr, "lanxfer")?.await?;
+            let conn = ep.connect(addr, "bilvro")?.await?;
             let tx_id = transfer_id.unwrap_or_else(uuid_simple);
             let config = EngineConfig {
                 chunk_size,
@@ -270,7 +270,7 @@ async fn write_payload(path: &std::path::Path, size_mb: usize) -> Result<()> {
 }
 
 async fn run_selftest(size_mb: usize) -> Result<()> {
-    let dir = std::env::temp_dir().join(format!("lanxfer-selftest-{}", uuid_simple()));
+    let dir = std::env::temp_dir().join(format!("bilvro-selftest-{}", uuid_simple()));
     let src_root = dir.join("src_tree");
     let recv_dir = dir.join("recv");
     tokio::fs::create_dir_all(src_root.join("nested/deep")).await?;
@@ -303,7 +303,7 @@ async fn run_selftest(size_mb: usize) -> Result<()> {
         Ok::<_, anyhow::Error>((summary, conn))
     });
 
-    let conn = client.connect(addr, "lanxfer")?.await?;
+    let conn = client.connect(addr, "bilvro")?.await?;
     let tx_id = uuid_simple();
     let sent = send_batch_quic(
         &conn,
@@ -335,7 +335,7 @@ async fn run_selftest(size_mb: usize) -> Result<()> {
 }
 
 async fn run_bench(size_mb: usize) -> Result<()> {
-    let dir = std::env::temp_dir().join(format!("lanxfer-bench-{}", uuid_simple()));
+    let dir = std::env::temp_dir().join(format!("bilvro-bench-{}", uuid_simple()));
     tokio::fs::create_dir_all(&dir).await?;
     let src = dir.join("bench.bin");
     write_payload(&src, size_mb).await?;
@@ -372,7 +372,7 @@ async fn run_bench(size_mb: usize) -> Result<()> {
         });
 
         let started = Instant::now();
-        let conn = client.connect(addr, "lanxfer")?.await?;
+        let conn = client.connect(addr, "bilvro")?.await?;
         let _sent = send_batch_quic(
             &conn,
             &format!("bench-{chunk_mib}"),

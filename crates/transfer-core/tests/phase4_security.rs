@@ -15,7 +15,7 @@ fn temp_db(label: &str) -> (PathBuf, PathBuf) {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("lanxfer-p4-{label}-{ns:x}"));
+    let dir = std::env::temp_dir().join(format!("bilvro-p4-{label}-{ns:x}"));
     std::fs::create_dir_all(&dir).unwrap();
     let db = dir.join("trust.db");
     (dir, db)
@@ -122,7 +122,7 @@ async fn quic_tls_rejects_wrong_pinned_fingerprint() {
     });
 
     let client = bind_client(Some(other_id.fingerprint)).unwrap();
-    let res = client.connect(addr, "lanxfer").unwrap().await;
+    let res = client.connect(addr, "bilvro").unwrap().await;
     assert!(res.is_err(), "QUIC TLS handshake must reject mismatched fingerprint");
     server.close(0u32.into(), b"done");
 }
@@ -294,7 +294,7 @@ async fn live_qr_pairing_handshake_over_quic_tls() {
         (res, conn)
     });
 
-    let c1 = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let c1 = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let (mut cs1, mut cr1) = c1.open_bi().await.unwrap();
     let store_c = TransferStore::open(&db_cli).unwrap();
     let bad_res = send_pair_request_stream(
@@ -337,7 +337,7 @@ async fn live_qr_pairing_handshake_over_quic_tls() {
         (res, conn)
     });
 
-    let c2 = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let c2 = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let (mut cs2, mut cr2) = c2.open_bi().await.unwrap();
     let paired_srv_id = send_pair_request_stream(
         &mut cs2,

@@ -14,7 +14,7 @@ fn temp_dir(label: &str) -> PathBuf {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("lanxfer-p3-{label}-{ns:x}"))
+    std::env::temp_dir().join(format!("bilvro-p3-{label}-{ns:x}"))
 }
 
 async fn run_batch(
@@ -43,7 +43,7 @@ async fn run_batch(
         (summary, conn)
     });
 
-    let conn = client.connect(addr, "lanxfer").unwrap().await.unwrap();
+    let conn = client.connect(addr, "bilvro").unwrap().await.unwrap();
     let sent = send_batch_quic(
         &conn,
         "tx-p3",

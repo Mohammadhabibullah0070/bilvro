@@ -10,7 +10,7 @@ use rustls::{DigitallySignedStruct, Error as RustlsError, SignatureScheme};
 use crate::identity::{DeviceIdentity, fingerprint_of_cert};
 use crate::{ALPN_PROTOCOL, CoreError, Result};
 
-/// Build a shared `rustls::ServerConfig` (TLS 1.3, ALPN `lanxfer/1`, `ring`).
+/// Build a shared `rustls::ServerConfig` (TLS 1.3, ALPN `bilvro/1`, `ring`).
 pub fn build_tls_server_config(identity: &DeviceIdentity) -> Result<rustls::ServerConfig> {
     ensure_ring_provider();
     let mut tls_cfg = rustls::ServerConfig::builder_with_provider(Arc::new(ring_provider()))

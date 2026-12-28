@@ -47,6 +47,7 @@ mod jni_bridge {
     static PICKED_TX: OnceLock<mpsc::UnboundedSender<Vec<PathBuf>>> = OnceLock::new();
     static DEST_TX: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
     static QR_SCANNED_TX: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
+    static STATUS_TX: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
 
     pub fn init(vm_ptr: *mut std::ffi::c_void, activity_ptr: *mut std::ffi::c_void) {
         if vm_ptr.is_null() || activity_ptr.is_null() {
@@ -79,6 +80,50 @@ mod jni_bridge {
 
     pub fn set_qr_scanned_sender(tx: mpsc::UnboundedSender<String>) {
         let _ = QR_SCANNED_TX.set(tx);
+    }
+
+    pub fn set_status_sender(tx: mpsc::UnboundedSender<String>) {
+        let _ = STATUS_TX.set(tx);
+    }
+
+    pub fn stage_pending_uri(id: &str) -> Option<PathBuf> {
+        let ctx = ANDROID_CTX.get()?;
+        let mut env = ctx.vm.attach_current_thread().ok()?;
+        let jid = env.new_string(id).ok()?;
+        let obj = env
+            .call_method(
+                ctx.activity.as_obj(),
+                "stagePendingUri",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                &[JValue::Object(&jid)],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        if obj.is_null() {
+            return None;
+        }
+        let jstr = JString::from(obj);
+        let s: String = env.get_string(&jstr).ok()?.into();
+        if s.is_empty() { None } else { Some(PathBuf::from(s)) }
+    }
+
+    pub fn remove_pending_uri(id: &str) {
+        let Some(ctx) = ANDROID_CTX.get() else { return };
+        let Ok(mut env) = ctx.vm.attach_current_thread() else {
+            return;
+        };
+        let Ok(jid) = env.new_string(id) else { return };
+        let _ = env.call_method(
+            ctx.activity.as_obj(),
+            "removePendingUri",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&jid)],
+        );
+    }
+
+    pub fn clear_pending_uris() {
+        call_void_noargs("clearPendingUris");
     }
 
     pub fn scan_qr_code() {
@@ -254,7 +299,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_lanxfer_app_MainActivity_nativeOnPickedPaths(
+    pub extern "system" fn Java_com_bilvro_app_MainActivity_nativeOnPickedPaths(
         mut env: JNIEnv,
         _class: JObject,
         joined_paths: JString,
@@ -277,7 +322,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_lanxfer_app_MainActivity_nativeOnDestFolderChanged(
+    pub extern "system" fn Java_com_bilvro_app_MainActivity_nativeOnDestFolderChanged(
         mut env: JNIEnv,
         _class: JObject,
         display_label: JString,
@@ -294,7 +339,7 @@ mod jni_bridge {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_com_lanxfer_app_MainActivity_nativeOnQrScanned(
+    pub extern "system" fn Java_com_bilvro_app_MainActivity_nativeOnQrScanned(
         mut env: JNIEnv,
         _class: JObject,
         raw_payload: JString,
@@ -305,6 +350,23 @@ mod jni_bridge {
         let s: String = jstr.into();
         if !s.is_empty()
             && let Some(tx) = QR_SCANNED_TX.get()
+        {
+            let _ = tx.send(s);
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_bilvro_app_MainActivity_nativeOnStatusMessage(
+        mut env: JNIEnv,
+        _class: JObject,
+        message: JString,
+    ) {
+        let Ok(jstr) = env.get_string(&message) else {
+            return;
+        };
+        let s: String = jstr.into();
+        if !s.is_empty()
+            && let Some(tx) = STATUS_TX.get()
         {
             let _ = tx.send(s);
         }
@@ -542,6 +604,55 @@ fn update_transfer_model(
     ui.set_transfers(ModelRc::from(Rc::new(VecModel::from(rows))));
 }
 
+struct SafRef {
+    id: String,
+    is_dir: bool,
+    size_bytes: u64,
+    display_name: String,
+}
+
+fn parse_saf_ref(path: &std::path::Path) -> Option<SafRef> {
+    let raw = path.to_str()?;
+    let rest = raw.strip_prefix("saf_ref:")?;
+    let mut parts = rest.splitn(4, '|');
+    let id = parts.next()?.to_owned();
+    let is_dir = parts.next()? == "d";
+    let size_bytes = parts.next()?.parse::<u64>().unwrap_or(0);
+    let display_name = parts.next().unwrap_or("Item").to_owned();
+    if id.is_empty() {
+        return None;
+    }
+    Some(SafRef {
+        id,
+        is_dir,
+        size_bytes,
+        display_name,
+    })
+}
+
+fn display_name_for_source(path: &std::path::Path) -> String {
+    if let Some(r) = parse_saf_ref(path) {
+        return r.display_name;
+    }
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
+}
+
+fn stage_sources_blocking(sources: &[PathBuf]) -> Vec<PathBuf> {
+    let mut out = Vec::with_capacity(sources.len());
+    for src in sources {
+        if let Some(r) = parse_saf_ref(src) {
+            if let Some(staged) = jni_bridge::stage_pending_uri(&r.id) {
+                out.push(staged);
+            }
+        } else {
+            out.push(src.clone());
+        }
+    }
+    out
+}
+
 fn rebuild_selected_files_ui(ui: &MainWindow, list: &[PathBuf]) {
     if list.is_empty() {
         ui.set_selection_summary("No files or folders selected".into());
@@ -551,6 +662,19 @@ fn rebuild_selected_files_ui(ui: &MainWindow, list: &[PathBuf]) {
     let rows: Vec<FileRow> = list
         .iter()
         .map(|p| {
+            if let Some(r) = parse_saf_ref(p) {
+                let meta = if r.is_dir {
+                    "Folder".to_owned()
+                } else if r.size_bytes > 0 {
+                    format_bytes(r.size_bytes)
+                } else {
+                    "File".to_owned()
+                };
+                return FileRow {
+                    name: r.display_name.into(),
+                    meta: meta.into(),
+                };
+            }
             let name = p
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -653,7 +777,7 @@ fn save_last_peer(data_dir: &std::path::Path, peer: &LastPeer) {
 fn android_main(app: slint::android::AndroidApp) {
     let data_dir: PathBuf = app
         .internal_data_path()
-        .unwrap_or_else(|| PathBuf::from("/data/local/tmp/lanxfer"));
+        .unwrap_or_else(|| PathBuf::from("/data/local/tmp/bilvro"));
     let recv_dir = data_dir.join("received");
     let _ = std::fs::create_dir_all(&recv_dir);
 
@@ -668,7 +792,7 @@ fn android_main(app: slint::android::AndroidApp) {
     let Ok(identity) = platform::load_or_create_identity(&data_dir, &device_name) else {
         return;
     };
-    let Ok(store) = TransferStore::open(&data_dir.join("lanxfer.db")) else {
+    let Ok(store) = TransferStore::open(&data_dir.join("bilvro.db")) else {
         return;
     };
     let store = Arc::new(store);
@@ -1068,6 +1192,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let handle = internet.clone();
         let sel = Arc::clone(&selected_paths);
         let toast = show_toast.clone();
+        let rt_inet_send = Arc::clone(&rt);
         ui.on_send_internet_clicked(move || {
             let Some(ui) = weak.upgrade() else { return };
             let sources = sel.lock().map(|l| l.clone()).unwrap_or_default();
@@ -1080,7 +1205,43 @@ fn android_main(app: slint::android::AndroidApp) {
                 return;
             }
             ui.set_active_screen(4);
-            handle.send_files(sources);
+            let h = handle.clone();
+            let weak_s = weak.clone();
+            let has_saf = sources.iter().any(|p| parse_saf_ref(p).is_some());
+            if has_saf {
+                toast("Preparing files…".into());
+            }
+            rt_inet_send.spawn(async move {
+                let staged = tokio::task::spawn_blocking(move || stage_sources_blocking(&sources))
+                    .await
+                    .unwrap_or_default();
+                if staged.is_empty() {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = weak_s.upgrade() {
+                            ui.set_toast_text("No readable files to send".into());
+                        }
+                    });
+                    return;
+                }
+                h.send_files(staged);
+            });
+        });
+    }
+
+    // Receive live staging / error status messages from Kotlin.
+    {
+        let (status_tx, mut status_rx) = mpsc::unbounded_channel::<String>();
+        jni_bridge::set_status_sender(status_tx);
+        let weak = ui.as_weak();
+        rt.spawn(async move {
+            while let Some(msg) = status_rx.recv().await {
+                let w = weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = w.upgrade() {
+                        ui.set_toast_text(msg.into());
+                    }
+                });
+            }
         });
     }
 
@@ -1614,6 +1775,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let weak = ui.as_weak();
         let sel = Arc::clone(&selected_paths);
         ui.on_clear_selection_clicked(move || {
+            jni_bridge::clear_pending_uris();
             if let Ok(mut list) = sel.lock() {
                 list.clear();
                 if let Some(ui) = weak.upgrade() {
@@ -1629,7 +1791,10 @@ fn android_main(app: slint::android::AndroidApp) {
             if let Ok(mut list) = sel.lock() {
                 let i = idx as usize;
                 if i < list.len() {
-                    list.remove(i);
+                    let removed = list.remove(i);
+                    if let Some(r) = parse_saf_ref(&removed) {
+                        jni_bridge::remove_pending_uri(&r.id);
+                    }
                 }
                 if let Some(ui) = weak.upgrade() {
                     rebuild_selected_files_ui(&ui, &list);
@@ -1663,7 +1828,26 @@ fn android_main(app: slint::android::AndroidApp) {
             // filled in, the main Send button sends over WebRTC/TURN.
             if ui.get_internet_connected() && addr_str.trim().parse::<SocketAddr>().is_err() {
                 ui.set_active_screen(4);
-                net.send_files(sources);
+                let h = net.clone();
+                let weak_s = weak.clone();
+                let has_saf = sources.iter().any(|p| parse_saf_ref(p).is_some());
+                if has_saf {
+                    toast("Preparing files…".into());
+                }
+                rt_send.spawn(async move {
+                    let staged = tokio::task::spawn_blocking(move || stage_sources_blocking(&sources))
+                        .await
+                        .unwrap_or_default();
+                    if staged.is_empty() {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(ui) = weak_s.upgrade() {
+                                ui.set_toast_text("No readable files to send".into());
+                            }
+                        });
+                        return;
+                    }
+                    h.send_files(staged);
+                });
                 return;
             }
             let addr: SocketAddr = match addr_str.trim().parse() {
@@ -1693,28 +1877,45 @@ fn android_main(app: slint::android::AndroidApp) {
 
             let tx_id = new_tx_id();
             let title = if sources.len() == 1 {
-                sources[0]
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "Transfer".into())
+                display_name_for_source(&sources[0])
             } else {
                 format!("{} items", sources.len())
             };
+            let has_saf = sources.iter().any(|p| parse_saf_ref(p).is_some());
             let control = TransferControl::new();
             if let Ok(mut map) = ctrls.lock() {
                 map.insert(tx_id.clone(), control.clone());
             }
             ui.set_active_screen(4);
-            toast(format!("Sending {title}…"));
+            if has_saf {
+                toast(format!("Preparing {title}…"));
+            } else {
+                toast(format!("Sending {title}…"));
+            }
 
             let weak_tx = weak.clone();
             let svc_send = Arc::clone(&svc_counter);
             rt_send.spawn(async move {
                 let _svc_guard = ServiceGuard::acquire(svc_send);
+                let sources = if has_saf {
+                    match tokio::task::spawn_blocking(move || stage_sources_blocking(&sources)).await {
+                        Ok(s) if !s.is_empty() => s,
+                        _ => {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = weak_tx.upgrade() {
+                                    ui.set_toast_text("Could not prepare selected items".into());
+                                }
+                            });
+                            return;
+                        }
+                    }
+                } else {
+                    sources
+                };
                 let Ok(ep) = bind_client(expected_fp) else {
                     return;
                 };
-                let conn = match ep.connect(addr, "lanxfer") {
+                let conn = match ep.connect(addr, "bilvro") {
                     Ok(c) => match c.await {
                         Ok(c) => c,
                         Err(err) => {
@@ -1801,6 +2002,96 @@ fn android_main(app: slint::android::AndroidApp) {
     }
 
     // Real Pause / Resume / Cancel controls
+    {
+        let weak = ui.as_weak();
+        let ctrls = Arc::clone(&controls_map);
+        let toast = show_toast.clone();
+        ui.on_skip_transfer_file(move |id, file_index| {
+            let fidx = file_index.max(0) as usize;
+            if let Ok(map) = ctrls.lock()
+                && let Some(ctrl) = map.get(id.as_str())
+            {
+                ctrl.skip_file(fidx);
+                if let Some(ui) = weak.upgrade() {
+                    let model = ui.get_transfers();
+                    for i in 0..model.row_count() {
+                        if let Some(row) = model.row_data(i)
+                            && row.id == id
+                        {
+                            if let Some(mut fitem) = row.files.row_data(fidx) {
+                                fitem.state = "skipped".into();
+                                fitem.meta = "Skipped".into();
+                                row.files.set_row_data(fidx, fitem);
+                            }
+                            model.set_row_data(i, row);
+                            break;
+                        }
+                    }
+                }
+                toast("Skipping file…".into());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let ctrls = Arc::clone(&controls_map);
+        let toast = show_toast.clone();
+        ui.on_pause_transfer_file(move |id, file_index| {
+            let fidx = file_index.max(0) as usize;
+            if let Ok(map) = ctrls.lock()
+                && let Some(ctrl) = map.get(id.as_str())
+            {
+                ctrl.pause_file(fidx);
+                if let Some(ui) = weak.upgrade() {
+                    let model = ui.get_transfers();
+                    for i in 0..model.row_count() {
+                        if let Some(row) = model.row_data(i)
+                            && row.id == id
+                        {
+                            if let Some(mut fitem) = row.files.row_data(fidx) {
+                                fitem.state = "paused".into();
+                                fitem.meta = "Paused".into();
+                                row.files.set_row_data(fidx, fitem);
+                            }
+                            model.set_row_data(i, row);
+                            break;
+                        }
+                    }
+                }
+                toast("Paused file — continuing others".into());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let ctrls = Arc::clone(&controls_map);
+        let toast = show_toast.clone();
+        ui.on_resume_transfer_file(move |id, file_index| {
+            let fidx = file_index.max(0) as usize;
+            if let Ok(map) = ctrls.lock()
+                && let Some(ctrl) = map.get(id.as_str())
+            {
+                ctrl.resume_file(fidx);
+                if let Some(ui) = weak.upgrade() {
+                    let model = ui.get_transfers();
+                    for i in 0..model.row_count() {
+                        if let Some(row) = model.row_data(i)
+                            && row.id == id
+                        {
+                            if let Some(mut fitem) = row.files.row_data(fidx) {
+                                fitem.state = "queued".into();
+                                fitem.meta = "Queued".into();
+                                row.files.set_row_data(fidx, fitem);
+                            }
+                            model.set_row_data(i, row);
+                            break;
+                        }
+                    }
+                }
+                toast("Resumed file — queued to continue".into());
+            }
+        });
+    }
     {
         let weak = ui.as_weak();
         let ctrls = Arc::clone(&controls_map);
@@ -1982,7 +2273,7 @@ fn android_main(app: slint::android::AndroidApp) {
         });
     }
 
-    // QR pairing offer (10-min TTL, simple 4-digit code + compact lanxfer://pair URI bitmap)
+    // QR pairing offer (10-min TTL, simple 4-digit code + compact bilvro://pair URI bitmap)
     {
         let weak = ui.as_weak();
         let id = identity.clone();
@@ -2064,7 +2355,7 @@ fn android_main(app: slint::android::AndroidApp) {
                         toast("Invalid IP:port — clear it to auto-find on Wi-Fi".into());
                         return;
                     } else {
-                        // Auto-discover nearby LanXfer peers over mDNS in the background.
+                        // Auto-discover nearby Bilvro peers over mDNS in the background.
                         (Vec::new(), None, tok, format!("device with code {raw_trim}"))
                     }
                 } else {
@@ -2156,7 +2447,7 @@ fn android_main(app: slint::android::AndroidApp) {
                     let attempt: Result<String, String> = async {
                         let ep = bind_client(expected_fp).map_err(|e| e.to_string())?;
                         let conn = ep
-                            .connect(addr, "lanxfer")
+                            .connect(addr, "bilvro")
                             .map_err(|e| e.to_string())?
                             .await
                             .map_err(|e| e.to_string())?;

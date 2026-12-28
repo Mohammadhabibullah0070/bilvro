@@ -21,7 +21,7 @@ jobs:
       - name: Upload Windows release binaries
         uses: actions/upload-artifact@v4
         with:
-          name: lanxfer-windows-x64
+          name: bilvro-windows-x64
           path: |
             target/release/lan-transfer-app.exe
             target/release/transfer-cli.exe
@@ -41,25 +41,25 @@ jobs:
         run: cargo build --release -p lan-transfer-app -p transfer-cli --target aarch64-apple-darwin
       - name: Package unsigned macOS .app bundle
         run: |
-          mkdir -p "dist/LanXfer.app/Contents/MacOS"
-          mkdir -p "dist/LanXfer.app/Contents/Resources"
-          cp target/aarch64-apple-darwin/release/lan-transfer-app "dist/LanXfer.app/Contents/MacOS/LanXfer"
-          cat > "dist/LanXfer.app/Contents/Info.plist" << 'EOF'
+          mkdir -p "dist/Bilvro.app/Contents/MacOS"
+          mkdir -p "dist/Bilvro.app/Contents/Resources"
+          cp target/aarch64-apple-darwin/release/lan-transfer-app "dist/Bilvro.app/Contents/MacOS/Bilvro"
+          cat > "dist/Bilvro.app/Contents/Info.plist" << 'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
-            <key>CFBundleExecutable</key><string>LanXfer</string>
-            <key>CFBundleIdentifier</key><string>com.lanxfer.app</string>
-            <key>CFBundleName</key><string>LanXfer</string>
+            <key>CFBundleExecutable</key><string>Bilvro</string>
+            <key>CFBundleIdentifier</key><string>com.bilvro.app</string>
+            <key>CFBundleName</key><string>Bilvro</string>
             <key>CFBundlePackageType</key><string>APPL</string>
             <key>CFBundleShortVersionString</key><string>0.1.0</string>
-            <key>NSLocalNetworkUsageDescription</key><string>LanXfer discovers nearby devices and transfers files directly over your local Wi-Fi or Ethernet network.</string>
-            <key>NSBonjourServices</key><array><string>_lanxfer._tcp</string><string>_lanxfer._udp</string></array>
+            <key>NSLocalNetworkUsageDescription</key><string>Bilvro discovers nearby devices and transfers files directly over your local Wi-Fi or Ethernet network.</string>
+            <key>NSBonjourServices</key><array><string>_bilvro._tcp</string><string>_bilvro._udp</string></array>
           </dict>
           </plist>
           EOF
-          hdiutil create -volname "LanXfer" -srcfolder "dist/LanXfer.app" -ov -format UDZO "dist/LanXfer-macos-arm64.dmg"
+          hdiutil create -volname "Bilvro" -srcfolder "dist/Bilvro.app" -ov -format UDZO "dist/Bilvro-macos-arm64.dmg"
       - name: Check iOS device & simulator targets (transfer-core + platform)
         run: |
           cargo check -p transfer-core -p platform --target aarch64-apple-ios
@@ -67,9 +67,9 @@ jobs:
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lanxfer-macos-arm64
+          name: bilvro-macos-arm64
           path: |
-            dist/LanXfer-macos-arm64.dmg
+            dist/Bilvro-macos-arm64.dmg
             target/aarch64-apple-darwin/release/transfer-cli
 
   android:
@@ -90,7 +90,7 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
       - uses: Swatinem/rust-cache@v2
-      - name: Build liblanxfer_android.so
+      - name: Build libbilvro_android.so
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
           ANDROID_PLATFORM: android-36
@@ -109,5 +109,5 @@ jobs:
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lanxfer-android-debug
+          name: bilvro-android-debug
           path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk

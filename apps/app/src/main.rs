@@ -462,7 +462,7 @@ fn main() -> Result<()> {
     let device_name = load_device_name(&data_dir, &platform::default_device_name());
     let device_name_state: Arc<Mutex<String>> = Arc::new(Mutex::new(device_name.clone()));
     let identity = platform::load_or_create_identity(&data_dir, &device_name)?;
-    let db_path = data_dir.join("lanxfer.db");
+    let db_path = data_dir.join("bilvro.db");
     let store = Arc::new(TransferStore::open(&db_path)?);
 
     let rt = Arc::new(
@@ -1476,11 +1476,11 @@ fn main() -> Result<()> {
             let sel_done = Arc::clone(&sel);
             let retries_done = Arc::clone(&retries);
             rt_send.spawn(async move {
-                eprintln!("[lanxfer] send {tx_id}: connecting to {addr}");
+                eprintln!("[bilvro] send {tx_id}: connecting to {addr}");
                 let ep = match bind_client(expected_fp) {
                     Ok(e) => e,
                     Err(err) => {
-                        eprintln!("[lanxfer] send {tx_id}: bind client failed: {err}");
+                        eprintln!("[bilvro] send {tx_id}: bind client failed: {err}");
                         report_send_failure(
                             &weak_tx,
                             &tx_id,
@@ -1491,11 +1491,11 @@ fn main() -> Result<()> {
                         return;
                     }
                 };
-                let conn = match ep.connect(addr, "lanxfer") {
+                let conn = match ep.connect(addr, "bilvro") {
                     Ok(c) => match c.await {
                         Ok(c) => c,
                         Err(err) => {
-                            eprintln!("[lanxfer] send {tx_id}: connect failed: {err}");
+                            eprintln!("[bilvro] send {tx_id}: connect failed: {err}");
                             report_send_failure(
                                 &weak_tx,
                                 &tx_id,
@@ -1507,7 +1507,7 @@ fn main() -> Result<()> {
                         }
                     },
                     Err(err) => {
-                        eprintln!("[lanxfer] send {tx_id}: connect start failed: {err}");
+                        eprintln!("[bilvro] send {tx_id}: connect start failed: {err}");
                         report_send_failure(
                             &weak_tx,
                             &tx_id,
@@ -1518,7 +1518,7 @@ fn main() -> Result<()> {
                         return;
                     }
                 };
-                eprintln!("[lanxfer] send {tx_id}: connected, sending offer");
+                eprintln!("[bilvro] send {tx_id}: connected, sending offer");
 
                 let (ptx, mut prx) = mpsc::channel::<ProgressSnapshot>(16);
                 let weak_p = weak_tx.clone();
@@ -1555,7 +1555,7 @@ fn main() -> Result<()> {
                 match send_batch_quic(&conn, &tx_id, &sources, "desktop", &cfg, &control, Some(ptx)).await {
                     Ok(summary) => {
                         eprintln!(
-                            "[lanxfer] send {tx_id}: complete, {} file(s), {} bytes",
+                            "[bilvro] send {tx_id}: complete, {} file(s), {} bytes",
                             summary.files_completed + summary.files_skipped,
                             summary.bytes_total
                         );
@@ -1574,11 +1574,11 @@ fn main() -> Result<()> {
                         }
                     }
                     Err(_err) if control.is_cancelled() => {
-                        eprintln!("[lanxfer] send {tx_id}: cancelled");
+                        eprintln!("[bilvro] send {tx_id}: cancelled");
                     }
                     Err(err) => {
                         let msg = err.to_string();
-                        eprintln!("[lanxfer] send {tx_id}: failed: {msg}");
+                        eprintln!("[bilvro] send {tx_id}: failed: {msg}");
                         if msg.to_ascii_lowercase().contains("declined") {
                             let weak_d = weak_tx.clone();
                             let _ = slint::invoke_from_event_loop(move || {
@@ -1603,6 +1603,96 @@ fn main() -> Result<()> {
     }
 
     // Real Pause / Resume / Cancel controls
+    {
+        let weak = ui.as_weak();
+        let ctrls = Arc::clone(&controls_map);
+        let toast = show_toast.clone();
+        ui.on_skip_transfer_file(move |id, file_index| {
+            let fidx = file_index.max(0) as usize;
+            if let Ok(map) = ctrls.lock()
+                && let Some(ctrl) = map.get(id.as_str())
+            {
+                ctrl.skip_file(fidx);
+                if let Some(ui) = weak.upgrade() {
+                    let model = ui.get_transfers();
+                    for i in 0..model.row_count() {
+                        if let Some(row) = model.row_data(i)
+                            && row.id == id
+                        {
+                            if let Some(mut fitem) = row.files.row_data(fidx) {
+                                fitem.state = "skipped".into();
+                                fitem.meta = "Skipped".into();
+                                row.files.set_row_data(fidx, fitem);
+                            }
+                            model.set_row_data(i, row);
+                            break;
+                        }
+                    }
+                }
+                toast("Skipping file…".into());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let ctrls = Arc::clone(&controls_map);
+        let toast = show_toast.clone();
+        ui.on_pause_transfer_file(move |id, file_index| {
+            let fidx = file_index.max(0) as usize;
+            if let Ok(map) = ctrls.lock()
+                && let Some(ctrl) = map.get(id.as_str())
+            {
+                ctrl.pause_file(fidx);
+                if let Some(ui) = weak.upgrade() {
+                    let model = ui.get_transfers();
+                    for i in 0..model.row_count() {
+                        if let Some(row) = model.row_data(i)
+                            && row.id == id
+                        {
+                            if let Some(mut fitem) = row.files.row_data(fidx) {
+                                fitem.state = "paused".into();
+                                fitem.meta = "Paused".into();
+                                row.files.set_row_data(fidx, fitem);
+                            }
+                            model.set_row_data(i, row);
+                            break;
+                        }
+                    }
+                }
+                toast("Paused file — continuing others".into());
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let ctrls = Arc::clone(&controls_map);
+        let toast = show_toast.clone();
+        ui.on_resume_transfer_file(move |id, file_index| {
+            let fidx = file_index.max(0) as usize;
+            if let Ok(map) = ctrls.lock()
+                && let Some(ctrl) = map.get(id.as_str())
+            {
+                ctrl.resume_file(fidx);
+                if let Some(ui) = weak.upgrade() {
+                    let model = ui.get_transfers();
+                    for i in 0..model.row_count() {
+                        if let Some(row) = model.row_data(i)
+                            && row.id == id
+                        {
+                            if let Some(mut fitem) = row.files.row_data(fidx) {
+                                fitem.state = "queued".into();
+                                fitem.meta = "Queued".into();
+                                row.files.set_row_data(fidx, fitem);
+                            }
+                            model.set_row_data(i, row);
+                            break;
+                        }
+                    }
+                }
+                toast("Resumed file — queued to continue".into());
+            }
+        });
+    }
     {
         let weak = ui.as_weak();
         let ctrls = Arc::clone(&controls_map);
@@ -1773,7 +1863,7 @@ fn main() -> Result<()> {
         });
     }
 
-    // Real QR pairing offer (10-min TTL, simple 4-digit code + compact lanxfer://pair URI bitmap)
+    // Real QR pairing offer (10-min TTL, simple 4-digit code + compact bilvro://pair URI bitmap)
     {
         let weak = ui.as_weak();
         let id = identity.clone();
@@ -1863,7 +1953,7 @@ fn main() -> Result<()> {
                         toast("Invalid IP:port — clear it to auto-find on Wi-Fi".into());
                         return;
                     } else {
-                        // Auto-discover nearby LanXfer peers over mDNS in the background.
+                        // Auto-discover nearby Bilvro peers over mDNS in the background.
                         (Vec::new(), None, tok, format!("device with code {raw_trim}"))
                     }
                 } else {
@@ -1955,7 +2045,7 @@ fn main() -> Result<()> {
                     let attempt: Result<String, String> = async {
                         let ep = bind_client(expected_fp).map_err(|e| e.to_string())?;
                         let conn = ep
-                            .connect(addr, "lanxfer")
+                            .connect(addr, "bilvro")
                             .map_err(|e| e.to_string())?
                             .await
                             .map_err(|e| e.to_string())?;
@@ -2337,7 +2427,7 @@ fn main() -> Result<()> {
                         return;
                     }
                 };
-                let conn = match ep.connect(addr, "lanxfer") {
+                let conn = match ep.connect(addr, "bilvro") {
                     Ok(c) => match c.await {
                         Ok(c) => c,
                         Err(err) => {

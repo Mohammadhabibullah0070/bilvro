@@ -338,9 +338,11 @@ where
     let mut files_skipped: u64 = 0;
     let mut chunks_transferred: u64 = 0;
     let mut chunks_resumed: u64 = 0;
+    let mut pending: std::collections::VecDeque<usize> = (0..file_entries.len()).collect();
+    let mut deferred_offsets: std::collections::HashMap<usize, u64> =
+        std::collections::HashMap::new();
 
-    for (file_idx, item) in file_entries.into_iter().enumerate() {
-        reporter.update_file(file_idx, 0, "active");
+    while !pending.is_empty() {
         if control.is_cancelled() {
             let _ = write_frame(
                 send,
@@ -355,7 +357,43 @@ where
         }
         wait_if_paused(control).await?;
 
+        // First drain any skipped files anywhere inside the queue.
+        if let Some(pos) = pending.iter().position(|&idx| control.is_file_skipped(idx)) {
+            let file_idx = pending.remove(pos).unwrap_or(0);
+            let item = &file_entries[file_idx];
+            let rel_display = item.entry.rel_path.join("/");
+            let file_size = fs::metadata(&item.abs_path).await.map(|m| m.len()).unwrap_or(0);
+            let already = deferred_offsets.remove(&file_idx).unwrap_or(0);
+            let _ = write_frame(
+                send,
+                &ControlMessage::SkipFile {
+                    transfer_id: transfer_id.to_owned(),
+                    file_index: file_idx as u64,
+                },
+            )
+            .await;
+            let _ = send.flush().await;
+            files_skipped += 1;
+            reporter.files_done += 1;
+            reporter.update_file(file_idx, file_size, "skipped");
+            reporter.bytes_done = reporter
+                .bytes_done
+                .saturating_add(file_size.saturating_sub(already));
+            reporter.emit(TransferState::Transferring, &rel_display, true);
+            continue;
+        }
+
+        // Pick the first unpaused file so paused files never block the rest of the batch.
+        let Some(pos) = pending.iter().position(|&idx| !control.is_file_paused(idx)) else {
+            tokio::time::sleep(std::time::Duration::from_millis(80)).await;
+            continue;
+        };
+        let file_idx = pending.remove(pos).unwrap_or(0);
+        let item = &file_entries[file_idx];
         let rel_display = item.entry.rel_path.join("/");
+        let prev_offset = deferred_offsets.remove(&file_idx).unwrap_or(0);
+        reporter.update_file(file_idx, prev_offset, "active");
+
         let meta = fs::metadata(&item.abs_path).await?;
         let file_size = meta.len();
         let src_mtime_ns = mtime_ns_of(&meta);
@@ -400,8 +438,36 @@ where
         let mut hasher = blake3::Hasher::new();
         let mut offset: u64 = 0;
         let mut chunk_index: u64 = 0;
+        let mut skipped_mid_file = false;
+        let mut deferred_mid_file = false;
 
         while offset < file_size {
+            if control.is_file_skipped(file_idx) {
+                let _ = write_frame(
+                    send,
+                    &ControlMessage::SkipFile {
+                        transfer_id: transfer_id.to_owned(),
+                        file_index: file_idx as u64,
+                    },
+                )
+                .await;
+                let _ = send.flush().await;
+                skipped_mid_file = true;
+                break;
+            }
+            if control.is_file_paused(file_idx) {
+                let _ = write_frame(
+                    send,
+                    &ControlMessage::DeferFile {
+                        transfer_id: transfer_id.to_owned(),
+                        file_index: file_idx as u64,
+                    },
+                )
+                .await;
+                let _ = send.flush().await;
+                deferred_mid_file = true;
+                break;
+            }
             wait_if_paused_sync(
                 control,
                 send,
@@ -452,6 +518,22 @@ where
                                 "peer rejected chunk {chunk_index} of {rel_display}"
                             )));
                         }
+                        ControlMessage::SkipFile { file_index, .. } => {
+                            let sidx = file_index as usize;
+                            control.skip_file(sidx);
+                            if sidx == file_idx {
+                                skipped_mid_file = true;
+                                break;
+                            }
+                        }
+                        ControlMessage::DeferFile { file_index, .. } => {
+                            let didx = file_index as usize;
+                            control.pause_file(didx);
+                            if didx == file_idx {
+                                deferred_mid_file = true;
+                                break;
+                            }
+                        }
                         ControlMessage::Pause { .. } => {
                             control.pause();
                             wait_if_paused_sync(
@@ -481,14 +563,40 @@ where
                         }
                     }
                 }
+                if skipped_mid_file || deferred_mid_file {
+                    break;
+                }
                 chunks_transferred += 1;
             }
 
-            offset += to_read as u64;
+            let next_offset = offset + to_read as u64;
+            if next_offset > prev_offset {
+                let delta = next_offset - prev_offset.max(offset);
+                reporter.bytes_done = reporter.bytes_done.saturating_add(delta);
+            }
+            offset = next_offset;
             chunk_index += 1;
-            reporter.add_file_bytes(file_idx, to_read as u64);
-            reporter.bytes_done = reporter.bytes_done.saturating_add(to_read as u64);
+            reporter.update_file(file_idx, offset, "active");
             reporter.emit(TransferState::Transferring, &rel_display, false);
+        }
+
+        if skipped_mid_file {
+            let counted = offset.max(prev_offset);
+            let remaining = file_size.saturating_sub(counted);
+            files_skipped += 1;
+            reporter.files_done += 1;
+            reporter.update_file(file_idx, file_size, "skipped");
+            reporter.bytes_done = reporter.bytes_done.saturating_add(remaining);
+            reporter.emit(TransferState::Transferring, &rel_display, true);
+            continue;
+        }
+        if deferred_mid_file {
+            let kept = offset.max(prev_offset);
+            deferred_offsets.insert(file_idx, kept);
+            reporter.update_file(file_idx, kept, "paused");
+            reporter.emit(TransferState::Transferring, &rel_display, true);
+            pending.push_back(file_idx);
+            continue;
         }
 
         let post_meta = fs::metadata(&item.abs_path).await?;
@@ -864,8 +972,39 @@ where
     let mut chunks_transferred: u64 = 0;
     let mut chunks_resumed: u64 = 0;
 
-    loop {
+    'recv_loop: loop {
         match read_frame_with_limit(recv, config.max_frame_payload_len).await? {
+            ControlMessage::DeferFile { file_index, .. } => {
+                let didx = file_index as usize;
+                if let Some(ctrl) = control {
+                    ctrl.pause_file(didx);
+                }
+                let prev_done = reporter.files.get(didx).map(|f| f.bytes_done).unwrap_or(0);
+                reporter.update_file(didx, prev_done, "paused");
+                reporter.emit(TransferState::Transferring, "", true);
+            }
+            ControlMessage::SkipFile { file_index, .. } => {
+                let sidx = file_index as usize;
+                if let Some(ctrl) = control {
+                    ctrl.skip_file(sidx);
+                }
+                let fsize = reporter.files.get(sidx).map(|f| f.bytes_total).unwrap_or(0);
+                let prev_done = reporter.files.get(sidx).map(|f| f.bytes_done).unwrap_or(0);
+                let already_skipped = reporter
+                    .files
+                    .get(sidx)
+                    .map(|f| f.state == "skipped")
+                    .unwrap_or(false);
+                if !already_skipped {
+                    files_skipped += 1;
+                    reporter.files_done += 1;
+                    reporter.update_file(sidx, fsize, "skipped");
+                    reporter.bytes_done = reporter
+                        .bytes_done
+                        .saturating_add(fsize.saturating_sub(prev_done));
+                    reporter.emit(TransferState::Transferring, "", true);
+                }
+            }
             ControlMessage::FileStart {
                 entry_id,
                 rel_path,
@@ -875,6 +1014,28 @@ where
             } => {
                 let rel_display = rel_path.join("/");
                 let cur_file_idx = recv_file_idx.get(&entry_id).copied();
+                if let Some(idx) = cur_file_idx
+                    && let Some(ctrl) = control
+                    && ctrl.is_file_skipped(idx)
+                {
+                    let _ = store.set_entry_state(&transfer_id, entry_id, "skipped", None);
+                    reporter.update_file(idx, file_size, "skipped");
+                    files_skipped += 1;
+                    reporter.files_done += 1;
+                    reporter.bytes_done = reporter.bytes_done.saturating_add(file_size);
+                    reporter.emit(TransferState::Transferring, &rel_display, true);
+                    write_frame(
+                        send,
+                        &ControlMessage::FileResume {
+                            transfer_id: transfer_id.clone(),
+                            entry_id,
+                            skip_file: true,
+                            verified_chunks: Vec::new(),
+                        },
+                    )
+                    .await?;
+                    continue 'recv_loop;
+                }
                 if let Some(idx) = cur_file_idx {
                     reporter.update_file(idx, 0, "active");
                 }
@@ -1030,6 +1191,48 @@ where
                                     store.set_state(&transfer_id, "cancelled")?;
                                     return Err(CoreError::Cancelled);
                                 }
+                                if let Some(idx) = cur_file_idx
+                                    && ctrl.is_file_skipped(idx)
+                                {
+                                    let _ = write_frame(
+                                        send,
+                                        &ControlMessage::SkipFile {
+                                            transfer_id: transfer_id.clone(),
+                                            file_index: idx as u64,
+                                        },
+                                    )
+                                    .await;
+                                    let _ = send.flush().await;
+                                    drop(part_file);
+                                    let _ = fs::remove_file(&part_path).await;
+                                    let _ = store.set_entry_state(&transfer_id, entry_id, "skipped", None);
+                                    let prev_done = reporter.files.get(idx).map(|f| f.bytes_done).unwrap_or(0);
+                                    files_skipped += 1;
+                                    reporter.files_done += 1;
+                                    reporter.update_file(idx, file_size, "skipped");
+                                    reporter.bytes_done = reporter
+                                        .bytes_done
+                                        .saturating_add(file_size.saturating_sub(prev_done));
+                                    reporter.emit(TransferState::Transferring, &rel_display, true);
+                                    continue 'recv_loop;
+                                }
+                                if let Some(idx) = cur_file_idx
+                                    && ctrl.is_file_paused(idx)
+                                {
+                                    let _ = write_frame(
+                                        send,
+                                        &ControlMessage::DeferFile {
+                                            transfer_id: transfer_id.clone(),
+                                            file_index: idx as u64,
+                                        },
+                                    )
+                                    .await;
+                                    let _ = send.flush().await;
+                                    let prev_done = reporter.files.get(idx).map(|f| f.bytes_done).unwrap_or(0);
+                                    reporter.update_file(idx, prev_done, "paused");
+                                    reporter.emit(TransferState::Transferring, &rel_display, true);
+                                    continue 'recv_loop;
+                                }
                                 if ctrl.is_paused() {
                                     // Send Pause and wait BEFORE sending ChunkAck so the sender
                                     // stays parked in its ChunkAck loop and never sends Chunk N+1
@@ -1059,6 +1262,38 @@ where
                             let _ = send.flush().await;
                         }
                         ControlMessage::FileFinalize { file_blake3, .. } => break file_blake3,
+                        ControlMessage::DeferFile { file_index, .. } => {
+                            let didx = file_index as usize;
+                            if let Some(ctrl) = control {
+                                ctrl.pause_file(didx);
+                            }
+                            if Some(didx) == cur_file_idx {
+                                let prev_done = reporter.files.get(didx).map(|f| f.bytes_done).unwrap_or(0);
+                                reporter.update_file(didx, prev_done, "paused");
+                                reporter.emit(TransferState::Transferring, &rel_display, true);
+                                continue 'recv_loop;
+                            }
+                        }
+                        ControlMessage::SkipFile { file_index, .. } => {
+                            let sidx = file_index as usize;
+                            if let Some(ctrl) = control {
+                                ctrl.skip_file(sidx);
+                            }
+                            if Some(sidx) == cur_file_idx {
+                                drop(part_file);
+                                let _ = fs::remove_file(&part_path).await;
+                                let _ = store.set_entry_state(&transfer_id, entry_id, "skipped", None);
+                                let prev_done = reporter.files.get(sidx).map(|f| f.bytes_done).unwrap_or(0);
+                                files_skipped += 1;
+                                reporter.files_done += 1;
+                                reporter.update_file(sidx, file_size, "skipped");
+                                reporter.bytes_done = reporter
+                                    .bytes_done
+                                    .saturating_add(file_size.saturating_sub(prev_done));
+                                reporter.emit(TransferState::Transferring, &rel_display, true);
+                                continue 'recv_loop;
+                            }
+                        }
                         ControlMessage::Pause { .. } => {
                             if let Some(ctrl) = control {
                                 ctrl.pause();

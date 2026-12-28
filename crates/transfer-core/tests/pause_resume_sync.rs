@@ -13,7 +13,7 @@ use transfer_core::transport::{bind_client, bind_server};
 
 async fn run_pause_resume_case(pause_by_sender: bool, resume_by_sender: bool) {
     let uniq = format!(
-        "lanxfer_pause_test_{}_{}_{}_{}",
+        "bilvro_pause_test_{}_{}_{}_{}",
         std::process::id(),
         pause_by_sender,
         resume_by_sender,
@@ -100,7 +100,7 @@ async fn run_pause_resume_case(pause_by_sender: bool, resume_by_sender: bool) {
     let src_list = vec![src_file];
     let client_task = tokio::spawn(async move {
         let conn = client
-            .connect(srv_addr, "lanxfer")
+            .connect(srv_addr, "bilvro")
             .expect("connect")
             .await
             .expect("conn");

@@ -18,7 +18,7 @@ import {
 export { Tokens, PeerItem, FileRow, TransferItem, HistoryRow }
 
 export component MainWindow inherits Window {
-    title: "LanXfer — UI Preview (Direction B: Warm Everyday)";
+    title: "Bilvro — UI Preview (Direction B: Warm Everyday)";
     min-width: 340px;
     min-height: 560px;
     preferred-width: 1140px;
@@ -34,7 +34,7 @@ export component MainWindow inherits Window {
     in-out property <int> pairing-tab: 0; // 0=Show QR, 1=Scan QR, 2=Enter PIN
     in-out property <string> pin-input: "";
     in-out property <string> device-name: "Maya's Laptop";
-    in-out property <string> save-location: "Downloads/LanXfer";
+    in-out property <string> save-location: "Downloads/Bilvro";
     in-out property <int> visibility-index: 0; // 0=Everyone nearby, 1=Trusted only, 2=Hidden
     in-out property <string> selected-peer-name: "Choose a device";
     in-out property <string> selection-summary: "3 items • 142.4 MB";
@@ -130,7 +130,7 @@ export component MainWindow inherits Window {
                         VerticalLayout {
                             alignment: center;
                             spacing: 1px;
-                            Text { text: "LanXfer"; color: Tokens.text-primary; font-size: 18px; font-weight: 700; }
+                            Text { text: "Bilvro"; color: Tokens.text-primary; font-size: 18px; font-weight: 700; }
                             Text { text: "Local • Private"; color: Tokens.text-muted; font-size: 11px; }
                         }
                     }
@@ -313,7 +313,7 @@ export component MainWindow inherits Window {
                             alignment: center;
                             Text { text: "◎"; font-size: 28px; color: Tokens.accent; horizontal-alignment: center; }
                             Text { text: "Looking for devices on your Wi-Fi…"; color: Tokens.text-primary; font-size: Tokens.font-heading; font-weight: 600; horizontal-alignment: center; }
-                            Text { text: "Make sure the other device has LanXfer open."; color: Tokens.text-muted; font-size: Tokens.font-small; horizontal-alignment: center; }
+                            Text { text: "Make sure the other device has Bilvro open."; color: Tokens.text-muted; font-size: Tokens.font-small; horizontal-alignment: center; }
                         }
                     }
 
@@ -649,7 +649,7 @@ export component MainWindow inherits Window {
                                     root.pending-confirm-id = tx.id;
                                     root.pending-confirm-kind = "repair";
                                     root.confirm-title = "Verify device before re-pairing";
-                                    root.confirm-body = "Only re-pair if you confirmed in person that " + tx.title + " reinstalled LanXfer.";
+                                    root.confirm-body = "Only re-pair if you confirmed in person that " + tx.title + " reinstalled Bilvro.";
                                     root.confirm-action-label = "I verified — Re-pair";
                                     root.show-confirm = true;
                                 } else {
@@ -827,7 +827,7 @@ export component MainWindow inherits Window {
                         padding-top: 24px;
                         alignment: center;
 
-                        Text { text: "Welcome to LanXfer"; color: Tokens.text-primary; font-size: 30px; font-weight: 700; horizontal-alignment: center; }
+                        Text { text: "Welcome to Bilvro"; color: Tokens.text-primary; font-size: 30px; font-weight: 700; horizontal-alignment: center; }
                         Text { text: "Send files straight between your devices over Wi-Fi. No accounts, no cloud, no limits."; color: Tokens.text-secondary; font-size: Tokens.font-body; horizontal-alignment: center; wrap: word-wrap; }
 
                         WarmCard {
@@ -855,7 +855,7 @@ export component MainWindow inherits Window {
                             alignment: center;
                             PillButton {
                                 variant: "primary";
-                                label: "Start using LanXfer";
+                                label: "Start using Bilvro";
                                 clicked => { root.finish-first-run(root.device-name); root.active-screen = 0; }
                             }
                         }
@@ -913,7 +913,7 @@ export component MainWindow inherits Window {
                         ErrorBanner {
                             icon: "file";
                             title: "Not enough storage space";
-                            what-happened: "There isn't enough free space in Downloads/LanXfer to save this 1.0 TB folder.";
+                            what-happened: "There isn't enough free space in Downloads/Bilvro to save this 1.0 TB folder.";
                             what-to-do: "Free up space or choose a different drive.";
                             action-label: "Change folder";
                         }
@@ -921,7 +921,7 @@ export component MainWindow inherits Window {
                         ErrorBanner {
                             icon: "lock";
                             title: "Permission needed";
-                            what-happened: "LanXfer couldn't open the folder you selected.";
+                            what-happened: "Bilvro couldn't open the folder you selected.";
                             what-to-do: "Allow folder access in your system settings and try again.";
                             action-label: "Try again";
                         }

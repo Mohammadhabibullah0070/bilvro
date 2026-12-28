@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "LanXfer"
+rootProject.name = "Bilvro"
 include(":app")

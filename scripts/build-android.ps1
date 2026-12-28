@@ -1,4 +1,4 @@
-# Build the LanXfer Android native library (.so) via cargo-ndk and package APK when Gradle is available.
+# Build the Bilvro Android native library (.so) via cargo-ndk and package APK when Gradle is available.
 $ErrorActionPreference = "Stop"
 
 $env:JAVA_HOME = "C:\Users\User\AppData\Local\Android\jdk-17"
@@ -14,11 +14,11 @@ $manifest = Join-Path $root "apps\android\Cargo.toml"
 $jniLibs = Join-Path $root "apps\android\android\app\src\main\jniLibs"
 New-Item -ItemType Directory -Force -Path $jniLibs | Out-Null
 
-Write-Output "Building liblanxfer_android.so (arm64-v8a) via cargo-ndk..."
+Write-Output "Building libbilvro_android.so (arm64-v8a) via cargo-ndk..."
 & $cargo ndk -t arm64-v8a --platform 26 --link-libcxx-shared -o $jniLibs build --release --manifest-path $manifest
 if ($LASTEXITCODE -ne 0) { throw "cargo-ndk build failed" }
 
-$soPath = Join-Path $jniLibs "arm64-v8a\liblanxfer_android.so"
+$soPath = Join-Path $jniLibs "arm64-v8a\libbilvro_android.so"
 Write-Output "Built: $soPath ($([math]::Round((Get-Item $soPath).Length / 1MB, 1)) MB)"
 
 if (Get-Command gradle -ErrorAction SilentlyContinue) {

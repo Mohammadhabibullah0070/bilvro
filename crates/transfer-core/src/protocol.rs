@@ -111,6 +111,14 @@ pub enum ControlMessage {
     Resume {
         transfer_id: String,
     },
+    SkipFile {
+        transfer_id: String,
+        file_index: u64,
+    },
+    DeferFile {
+        transfer_id: String,
+        file_index: u64,
+    },
 
     // --- Live encrypted pairing handshake (Phase 4) ---
     PairRequest {
@@ -153,6 +161,8 @@ fn msg_type_tag(msg: &ControlMessage) -> u8 {
         ControlMessage::PairResult { .. } => 21,
         ControlMessage::Pause { .. } => 22,
         ControlMessage::Resume { .. } => 23,
+        ControlMessage::SkipFile { .. } => 24,
+        ControlMessage::DeferFile { .. } => 25,
     }
 }
 

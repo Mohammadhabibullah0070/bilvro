@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/app/assets/lanxfer.png" alt="Bilvro logo" width="84" height="84" />
+<img src="apps/app/assets/bilvro.png" alt="Bilvro logo" width="84" height="84" />
 
 # Bilvro
 
@@ -125,7 +125,7 @@ Found a bug or have a feature idea? Open a [GitHub Issue](https://github.com/Moh
 # Run core unit & integration tests
 cargo test -p transfer-core
 
-# Build & package Windows release (dist/lanxfer-windows-x64.zip)
+# Build & package Windows release (dist/bilvro-windows-x64.zip)
 powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
 
 # Build Android native library (.so) and APK (requires Android SDK, NDK, JDK 17, Gradle)

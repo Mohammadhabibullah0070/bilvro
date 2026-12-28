@@ -1,15 +1,18 @@
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
-/// Cooperative cancellation / pause controller shared across UI and engine tasks.
+/// Cooperative cancellation / pause / per-file skip & pause controller shared across UI and engine tasks.
 #[derive(Debug, Clone, Default)]
 pub struct TransferControl {
     cancelled: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
+    skipped_files: Arc<Mutex<HashSet<usize>>>,
+    paused_files: Arc<Mutex<HashSet<usize>>>,
 }
 
 impl TransferControl {
@@ -27,6 +30,41 @@ impl TransferControl {
 
     pub fn resume(&self) {
         self.paused.store(false, Ordering::SeqCst);
+    }
+
+    pub fn skip_file(&self, file_index: usize) {
+        if let Ok(mut set) = self.skipped_files.lock() {
+            set.insert(file_index);
+        }
+        if let Ok(mut set) = self.paused_files.lock() {
+            set.remove(&file_index);
+        }
+    }
+
+    pub fn is_file_skipped(&self, file_index: usize) -> bool {
+        self.skipped_files
+            .lock()
+            .map(|set| set.contains(&file_index))
+            .unwrap_or(false)
+    }
+
+    pub fn pause_file(&self, file_index: usize) {
+        if let Ok(mut set) = self.paused_files.lock() {
+            set.insert(file_index);
+        }
+    }
+
+    pub fn resume_file(&self, file_index: usize) {
+        if let Ok(mut set) = self.paused_files.lock() {
+            set.remove(&file_index);
+        }
+    }
+
+    pub fn is_file_paused(&self, file_index: usize) -> bool {
+        self.paused_files
+            .lock()
+            .map(|set| set.contains(&file_index))
+            .unwrap_or(false)
     }
 
     pub fn is_cancelled(&self) -> bool {

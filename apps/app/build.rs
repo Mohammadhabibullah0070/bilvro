@@ -4,7 +4,7 @@ fn main() {
     #[cfg(windows)]
     {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/lanxfer.ico");
+        res.set_icon("assets/bilvro.ico");
         res.set("ProductName", "Bilvro");
         res.set("FileDescription", "Direct Encrypted LAN File Transfer");
         res.set("LegalCopyright", "Bilvro");

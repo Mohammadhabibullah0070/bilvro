@@ -1,5 +1,5 @@
 (() => {
-  const ROOM_PREFIX = "lanxfer-web-v1-";
+  const ROOM_PREFIX = "bilvro-web-v1-";
   // Use the largest SCTP message the browser negotiates (256 KiB on Chrome /
   // Android, 64 KiB fallback for older Safari/Firefox).
   const MAX_CHUNK_SIZE = 256 * 1024;
@@ -93,13 +93,13 @@
   };
 
   const STORAGE = {
-    theme: "lanxfer-theme",
-    scale: "lanxfer-text-scale",
-    deviceName: "lanxfer-web-device-name",
-    conflict: "lanxfer-web-conflict",
-    history: "lanxfer-web-history",
-    trusted: "lanxfer-web-trusted",
-    notify: "lanxfer-web-notify",
+    theme: "bilvro-theme",
+    scale: "bilvro-text-scale",
+    deviceName: "bilvro-web-device-name",
+    conflict: "bilvro-web-conflict",
+    history: "bilvro-web-history",
+    trusted: "bilvro-web-trusted",
+    notify: "bilvro-web-notify",
   };
 
   // Elements
@@ -173,7 +173,9 @@
   let selectedQueue = []; // File[]
   let seenNames = new Set(); // tracks duplicates within session when no directory handle
   let pendingOffer = null;
-  let activeSend = null; // { id, paused, cancelled, row, wakePause }
+  let activeSend = null; // { id, paused, cancelled, deferred, row, wakePause }
+  let activeBatch = []; // pending queued/paused items during a multi-file send
+  let activeBatchRunning = false;
   let activeRecv = null; // { id, name, size, mime, writable, writeQueue, writeQueueBytes, chunks, received, paused, cancelled, startedAt, lastUi, row }
   let resolveAccept = null;
   let pendingCancelTarget = null; // { id, side }
@@ -241,7 +243,7 @@
   // stored in IndexedDB so the selection survives reloads; permission is
   // re-checked/requested when needed. Browsers without the API can still use
   // the system share sheet ("Save to…") on completed files.
-  const DEST_DB = "lanxfer-web";
+  const DEST_DB = "bilvro-web";
   const DEST_STORE = "handles";
   const DEST_KEY = "destDir";
 
@@ -711,6 +713,19 @@
 
   const togglePause = (id, side) => {
     if (side === "send" && activeSend && activeSend.id === id) {
+      if (!activeSend.paused) {
+        const hasOtherUnpaused = activeBatch.some((it) => !it.cancelled && !it.paused);
+        if (hasOtherUnpaused) {
+          activeSend.deferred = true;
+          sendCtrl(activeConn, { type: "cancel", id });
+          if (activeSend.wakePause) {
+            activeSend.wakePause();
+            activeSend.wakePause = null;
+          }
+          showToast("Paused file — continuing others");
+          return;
+        }
+      }
       activeSend.paused = !activeSend.paused;
       setRowPausedVisual(activeSend.row, activeSend.paused);
       sendCtrl(activeConn, { type: activeSend.paused ? "pause" : "resume", id });
@@ -1023,117 +1038,235 @@
       if (dc.bufferedAmount <= BUFFER_LOW) done();
     });
 
+  const createQueuedRow = (item, onTogglePause, onRemove) => {
+    const row = document.createElement("div");
+    row.className = "progress-item";
+    row.id = `row-${item.id}`;
+    row.innerHTML = `
+      <div class="progress-head">
+        <strong class="progress-name"></strong>
+        <span class="progress-state">${item.paused ? "Paused" : "Queued"}</span>
+      </div>
+      <div class="progress-meta" style="margin-top:6px;">
+        <span class="progress-bytes">${fmtBytes(item.size)}</span>
+        <div class="btn-row" style="gap:6px; margin:0;">
+          <button class="pill-btn compact-btn queue-pause-btn" type="button">${item.paused ? "Resume" : "Pause"}</button>
+          <button class="pill-btn danger compact-btn queue-skip-btn" type="button">Remove</button>
+        </div>
+      </div>
+    `;
+    row.querySelector(".progress-name").textContent = item.name;
+    const pauseBtn = row.querySelector(".queue-pause-btn");
+    const stateEl = row.querySelector(".progress-state");
+    pauseBtn.addEventListener("click", () => {
+      const nowPaused = onTogglePause();
+      pauseBtn.textContent = nowPaused ? "Resume" : "Pause";
+      stateEl.textContent = nowPaused ? "Paused" : "Queued";
+    });
+    row.querySelector(".queue-skip-btn").addEventListener("click", () => {
+      onRemove();
+    });
+    progressList.appendChild(row);
+    updateActiveBadge();
+    return row;
+  };
+
+  const attachQueuedRow = (item) => {
+    if (item.queuedRow) return;
+    item.queuedRow = createQueuedRow(
+      item,
+      () => {
+        item.paused = !item.paused;
+        showToast(item.paused ? `Paused "${item.name}"` : `Resumed "${item.name}"`);
+        if (!item.paused && !activeBatchRunning) {
+          drainActiveBatch();
+        }
+        return item.paused;
+      },
+      () => {
+        item.cancelled = true;
+        if (item.queuedRow) {
+          item.queuedRow.remove();
+          item.queuedRow = null;
+          updateActiveBadge();
+        }
+        activeBatch = activeBatch.filter((it) => it !== item);
+        showToast(`Removed "${item.name}" from queue`);
+      }
+    );
+  };
+
+  const drainActiveBatch = async () => {
+    if (activeBatchRunning) return;
+    activeBatchRunning = true;
+    try {
+      while (activeBatch.length > 0 && activeConn && activeConn.open) {
+        activeBatch = activeBatch.filter((it) => !it.cancelled);
+        const nextIdx = activeBatch.findIndex((it) => !it.paused);
+        if (nextIdx === -1) break;
+        const item = activeBatch.splice(nextIdx, 1)[0];
+        if (item.queuedRow) {
+          item.queuedRow.remove();
+          item.queuedRow = null;
+          updateActiveBadge();
+        }
+        const { id, file, name: displayName } = item;
+        currentSendId = id;
+        const row = createRow(id, displayName, file.size, "send", "Waiting for Accept");
+        activeSend = {
+          id,
+          name: displayName,
+          size: file.size,
+          paused: false,
+          cancelled: false,
+          deferred: false,
+          row,
+          wakePause: null,
+        };
+
+        sendCtrl(activeConn, {
+          type: "offer",
+          id,
+          name: file.name,
+          relPath: displayName,
+          size: file.size,
+          mime: file.type || "application/octet-stream",
+        });
+
+        const resp = await new Promise((resolve) => {
+          resolveAccept = resolve;
+        });
+        resolveAccept = null;
+
+        if (!activeSend || activeSend.cancelled) {
+          activeSend = null;
+          continue;
+        }
+        if (activeSend.deferred) {
+          removeRow(id);
+          item.paused = true;
+          item.id = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+          activeBatch.push(item);
+          attachQueuedRow(item);
+          activeSend = null;
+          continue;
+        }
+        if (!resp.accepted) {
+          const label = resp.reason === "Skipped (duplicate)" ? "Skipped" : "Declined";
+          updateRow(row, 0, file.size, label, label, true);
+          addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: label });
+          activeSend = null;
+          continue;
+        }
+
+        updateRow(row, 0, file.size, "Sending…", "Transferring");
+        const dc = activeConn.dataChannel;
+        const maxMessageSize = activeConn.peerConnection?.sctp?.maxMessageSize;
+        const chunkSize = maxMessageSize > 0 ? Math.min(MAX_CHUNK_SIZE, maxMessageSize) : FALLBACK_CHUNK_SIZE;
+        const readChunk = (start) =>
+          file
+            .slice(start, Math.min(file.size, start + chunkSize))
+            .arrayBuffer()
+            .catch(() => null);
+        const hasher = await createBlake3Hasher();
+        const startedAt = performance.now();
+        let offset = 0;
+        let lastUi = 0;
+        let pendingRead = file.size > 0 ? readChunk(0) : null;
+
+        while (offset < file.size && activeSend && !activeSend.cancelled && !activeSend.deferred) {
+          if (activeSend.paused) {
+            await new Promise((r) => {
+              activeSend.wakePause = r;
+            });
+            continue;
+          }
+          if (dc && dc.bufferedAmount > BUFFER_HIGH) {
+            await waitForBufferLow(dc);
+            continue;
+          }
+          const slice = await pendingRead;
+          if (!slice) {
+            updateRow(row, offset, file.size, "Could not read file", "Error", true);
+            addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: "Failed" });
+            showToast("Could not read the selected file");
+            activeSend.cancelled = true;
+            break;
+          }
+          const nextOffset = offset + slice.byteLength;
+          pendingRead = nextOffset < file.size ? readChunk(nextOffset) : null;
+          if (hasher) hasher.update(new Uint8Array(slice));
+          try {
+            if (dc && dc.readyState === "open") {
+              dc.send(slice);
+            } else if (activeConn && activeConn.open) {
+              activeConn.send(slice);
+            } else {
+              break;
+            }
+          } catch (err) {
+            updateRow(row, offset, file.size, `Send failed: ${err.message || err}`, "Error", true);
+            addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: "Failed" });
+            showToast("Transfer failed — connection may have closed");
+            activeSend.cancelled = true;
+            break;
+          }
+          offset = nextOffset;
+          const now = performance.now();
+          if (now - lastUi > 120 || offset >= file.size) {
+            lastUi = now;
+            const elapsed = Math.max(0.001, (now - startedAt) / 1000);
+            const bps = offset / elapsed;
+            const eta = bps > 0 ? fmtEta((file.size - offset) / bps) : "—";
+            updateRow(row, offset, file.size, `${fmtBytes(bps)}/s • ${eta}`);
+          }
+        }
+
+        if (activeSend && activeSend.deferred) {
+          removeRow(id);
+          item.paused = true;
+          item.id = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+          activeBatch.push(item);
+          attachQueuedRow(item);
+          activeSend = null;
+          continue;
+        }
+        if (activeSend && !activeSend.cancelled && activeConn && activeConn.open) {
+          const blake3 = hasher ? hasher.digest("hex") : null;
+          sendCtrl(activeConn, { type: "done", id, blake3 });
+          updateRow(row, file.size, file.size, blake3 ? "Sent (BLAKE3)" : "Sent", "Completed", true);
+          addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: "Completed" });
+          maybeNotify("File sent", displayName);
+          showToast(`Sent ${displayName}`);
+        }
+        activeSend = null;
+      }
+    } finally {
+      activeBatchRunning = false;
+    }
+  };
+
   const sendFiles = async (files) => {
     if (!activeConn || !activeConn.open) {
       showToast("Connect to a device first");
       return;
     }
     switchTab("transfers");
-    for (const file of files) {
-      if (!activeConn || !activeConn.open) break;
-      const id = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-      const displayName = file.webkitRelativePath || file.name;
-      currentSendId = id;
-      const row = createRow(id, displayName, file.size, "send", "Waiting for Accept");
-      activeSend = { id, name: displayName, size: file.size, paused: false, cancelled: false, row, wakePause: null };
-
-      sendCtrl(activeConn, {
-        type: "offer",
-        id,
-        name: file.name,
-        relPath: displayName,
-        size: file.size,
-        mime: file.type || "application/octet-stream",
-      });
-
-      const resp = await new Promise((resolve) => {
-        resolveAccept = resolve;
-      });
-      resolveAccept = null;
-
-      if (!activeSend || activeSend.cancelled) continue;
-      if (!resp.accepted) {
-        const label = resp.reason === "Skipped (duplicate)" ? "Skipped" : "Declined";
-        updateRow(row, 0, file.size, label, label, true);
-        addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: label });
-        activeSend = null;
-        continue;
-      }
-
-      updateRow(row, 0, file.size, "Sending…", "Transferring");
-      const dc = activeConn.dataChannel;
-      const maxMessageSize = activeConn.peerConnection?.sctp?.maxMessageSize;
-      const chunkSize = maxMessageSize > 0 ? Math.min(MAX_CHUNK_SIZE, maxMessageSize) : FALLBACK_CHUNK_SIZE;
-      const readChunk = (start) =>
-        file
-          .slice(start, Math.min(file.size, start + chunkSize))
-          .arrayBuffer()
-          .catch(() => null);
-      const hasher = await createBlake3Hasher();
-      const startedAt = performance.now();
-      let offset = 0;
-      let lastUi = 0;
-      // Read one chunk ahead so slow mobile storage never starves the data channel.
-      let pendingRead = file.size > 0 ? readChunk(0) : null;
-
-      while (offset < file.size && activeSend && !activeSend.cancelled) {
-        if (activeSend.paused) {
-          await new Promise((r) => {
-            activeSend.wakePause = r;
-          });
-          continue;
-        }
-        if (dc && dc.bufferedAmount > BUFFER_HIGH) {
-          await waitForBufferLow(dc);
-          continue;
-        }
-        const slice = await pendingRead;
-        if (!slice) {
-          updateRow(row, offset, file.size, "Could not read file", "Error", true);
-          addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: "Failed" });
-          showToast("Could not read the selected file");
-          activeSend.cancelled = true;
-          break;
-        }
-        const nextOffset = offset + slice.byteLength;
-        pendingRead = nextOffset < file.size ? readChunk(nextOffset) : null;
-        if (hasher) hasher.update(new Uint8Array(slice));
-        try {
-          if (dc && dc.readyState === "open") {
-            dc.send(slice);
-          } else if (activeConn && activeConn.open) {
-            activeConn.send(slice);
-          } else {
-            break;
-          }
-        } catch (err) {
-          updateRow(row, offset, file.size, `Send failed: ${err.message || err}`, "Error", true);
-          addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: "Failed" });
-          showToast("Transfer failed — connection may have closed");
-          activeSend.cancelled = true;
-          break;
-        }
-        offset = nextOffset;
-        const now = performance.now();
-        if (now - lastUi > 120 || offset >= file.size) {
-          lastUi = now;
-          const elapsed = Math.max(0.001, (now - startedAt) / 1000);
-          const bps = offset / elapsed;
-          const eta = bps > 0 ? fmtEta((file.size - offset) / bps) : "—";
-          updateRow(row, offset, file.size, `${fmtBytes(bps)}/s • ${eta}`);
-        }
-      }
-
-      if (activeSend && !activeSend.cancelled && activeConn && activeConn.open) {
-        const blake3 = hasher ? hasher.digest("hex") : null;
-        sendCtrl(activeConn, { type: "done", id, blake3 });
-        updateRow(row, file.size, file.size, blake3 ? "Sent (BLAKE3)" : "Sent", "Completed", true);
-        addHistory({ name: displayName, size: file.size, direction: "Sent", peer: peerName, state: "Completed" });
-        maybeNotify("File sent", displayName);
-        showToast(`Sent ${displayName}`);
-      }
-      activeSend = null;
+    const newItems = files.map((file) => ({
+      id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+      file,
+      name: file.webkitRelativePath || file.name,
+      size: file.size,
+      paused: false,
+      cancelled: false,
+      queuedRow: null,
+    }));
+    const startIdx = activeBatchRunning ? 0 : 1;
+    activeBatch.push(...newItems);
+    for (let i = startIdx; i < newItems.length; i++) {
+      attachQueuedRow(newItems[i]);
     }
+    await drainActiveBatch();
   };
 
   // Accept / Decline incoming with Conflict Policy handling
