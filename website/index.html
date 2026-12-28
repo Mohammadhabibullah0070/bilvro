@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bilvro — Fast, Private File Transfer for Windows, Android &amp; Browser</title>
-  <meta name="description" content="Send photos, videos, documents, and whole folders between Windows, Android, and any browser. Fast, encrypted, and free—no accounts or cloud uploads." />
+  <title>Bilvro — Your files. Your devices. No boundaries.</title>
+  <meta name="description" content="Send photos, videos, documents and entire folders between your devices. No accounts, no unnecessary complexity." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="landing.css" />
+  <script src="landing.js" defer></script>
 </head>
 <body>
   <header class="site-nav">
@@ -26,7 +28,7 @@
 
       <nav class="nav-links" aria-label="Primary">
         <a href="#features">Features</a>
-        <a href="#install">Downloads</a>
+        <a href="#install">Download</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/Mohammadhabibullah0070/bilvro" target="_blank" rel="noopener">GitHub</a>
       </nav>
@@ -48,126 +50,200 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <div class="hero-eyebrow">
+          <div class="hero-eyebrow hero-enter">
             <span class="live-dot" aria-hidden="true"></span>
             <span>Free &amp; open source &bull; v0.1.0</span>
           </div>
-          <h1>Move files directly between your devices.</h1>
-          <p class="hero-lead">
-            Send photos, full-length videos, and whole folders between Windows, Android, and any browser. No accounts, no ads, and no cloud uploads.
+          <h1 class="hero-enter hero-enter-d1">Your files. Your devices. No boundaries.</h1>
+          <p class="hero-lead hero-enter hero-enter-d2">
+            Send photos, videos, documents and entire folders between your devices. No accounts, no unnecessary complexity.
           </p>
 
-          <div class="cta-group" id="downloads">
-            <a class="btn btn-primary" href="https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip" download>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M3 5.5L10.5 4.4v7.1H3V5.5zm0 13L10.5 19.6v-7.1H3v6zm8.6-14.3L21 2.9v8.6h-9.4V4.2zm0 15.6L21 21.1v-8.6h-9.4v7.3z" />
+          <div class="cta-group hero-enter hero-enter-d3" id="downloads">
+            <a class="btn btn-primary" href="/send">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 2L11 13" />
+                <path d="M22 2l-7 20-4-9-9-4 20-7z" />
               </svg>
-              <span>Download for Windows</span>
+              <span>Try Web Send</span>
             </a>
-            <a class="btn btn-secondary" href="https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk" download>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M17.6 9.48l1.84-3.18a.65.65 0 1 0-1.12-.65l-1.88 3.24a11.43 11.43 0 0 0-8.88 0L5.68 5.65a.65.65 0 1 0-1.12.65l1.84 3.18A10.17 10.17 0 0 0 2 18h20a10.17 10.17 0 0 0-4.4-8.52zM8.5 14.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
-              </svg>
-              <span>Download for Android</span>
+            <a class="btn btn-secondary" href="#install">
+              <span>Download Bilvro</span>
             </a>
-            <a class="btn btn-quiet" href="/send">Open Web Send &rarr;</a>
           </div>
 
-          <div class="cta-meta tabular">
+          <div class="cta-meta tabular hero-enter hero-enter-d3">
             <span>Windows ZIP: 19.4 MB</span>
             <span>Android APK: 61.5 MB</span>
             <a href="https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0" target="_blank" rel="noopener">Release notes</a>
           </div>
         </div>
 
-        <!-- Pure HTML/CSS Bilvro App Preview -->
-        <div class="preview-wrap" aria-hidden="true">
+        <!-- Dynamic Interactive 3-Mode Preview -->
+        <div class="preview-wrap hero-enter hero-enter-d2">
+          <div class="preview-switcher" role="group" aria-label="Preview transfer mode">
+            <button class="mode-pill" type="button" data-mode="lan" aria-pressed="true">Same Wi-Fi</button>
+            <button class="mode-pill" type="button" data-mode="code" aria-pressed="false">4-Digit Code</button>
+            <button class="mode-pill" type="button" data-mode="web" aria-pressed="false">Browser /send</button>
+          </div>
+
           <div class="app-window">
             <div class="app-topbar">
-              <div class="window-dots"><span></span><span></span><span></span></div>
-              <span class="window-title">Bilvro</span>
-              <span class="vis-pill"><i></i>Everyone nearby</span>
+              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <span class="window-title">Bilvro Preview</span>
+              <span class="vis-pill"><i class="vis-dot" aria-hidden="true"></i>Everyone nearby</span>
             </div>
-            <div class="app-body">
-              <div class="mock-label">Nearby devices (1)</div>
-              <div class="mock-peer">
-                <div class="mock-peer-left">
-                  <div class="mock-device-icon">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="6" y="2" width="12" height="20" rx="2.5" />
-                      <line x1="12" y1="18" x2="12.01" y2="18" />
+
+            <div class="preview-stage">
+              <!-- Mode 1: Same Wi-Fi -->
+              <div class="preview-pane is-active" data-pane="lan">
+                <div class="mock-label">Nearby devices (1)</div>
+                <div class="mock-peer">
+                  <div class="mock-peer-left">
+                    <div class="mock-device-icon" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="6" y="2" width="12" height="20" rx="2.5" />
+                        <line x1="12" y1="18" x2="12.01" y2="18" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div class="mock-peer-name">Poco X4 Pro</div>
+                      <div class="mock-peer-sub">
+                        <span>android</span>
+                        <span class="nearby-badge">Nearby</span>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="mock-send-btn">Send</span>
+                </div>
+
+                <div class="mock-label">Demo transfer</div>
+                <div class="mock-transfer tabular">
+                  <div class="mock-tx-head">
+                    <span class="mock-tx-title">2 items &rarr; Poco X4 Pro</span>
+                    <span id="demo-overall-meta" class="mock-tx-meta">14.2 MiB/s &bull; 1m 46s left</span>
+                  </div>
+                  <div class="mock-bar"><span id="demo-overall-bar"></span></div>
+                  <div class="mock-file-list">
+                    <div class="mock-file">
+                      <div class="mock-file-row">
+                        <span>Vacation_4K.mp4</span>
+                        <span id="demo-file1-status" class="mock-status is-done">Done &check;</span>
+                      </div>
+                      <div id="demo-file1-wrap" class="mock-bar slim is-done"><span id="demo-file1-bar"></span></div>
+                    </div>
+                    <div class="mock-file">
+                      <div class="mock-file-row">
+                        <span>Project_Backup.zip</span>
+                        <span id="demo-file2-status" class="mock-status is-active">0.64 / 2.40 GiB</span>
+                      </div>
+                      <div id="demo-file2-wrap" class="mock-bar slim"><span id="demo-file2-bar"></span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Mode 2: 4-Digit Code -->
+              <div class="preview-pane" data-pane="code">
+                <div class="mock-label">Internet pair (across networks)</div>
+                <div class="mock-code-card">
+                  <small>4-DIGIT CODE &bull; VALID 10 MIN</small>
+                  <div class="mock-code-digits tabular">4829</div>
+                </div>
+                <div class="mock-label">Enter on the other device</div>
+                <div class="mock-code-row tabular">
+                  <span>Code: <strong>4829</strong></span>
+                  <span>Join</span>
+                </div>
+              </div>
+
+              <!-- Mode 3: Browser /send -->
+              <div class="preview-pane" data-pane="web">
+                <div class="mock-label">Bilvro Web &bull; Zero install</div>
+                <div class="mock-drop">
+                  <span class="mock-drop-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="17 8 12 3 7 8" />
+                      <line x1="12" y1="3" x2="12" y2="15" />
                     </svg>
-                  </div>
-                  <div>
-                    <div class="mock-peer-name">Poco X4 Pro</div>
-                    <div class="mock-peer-sub">
-                      <span>android</span>
-                      <span class="nearby-badge"><i></i>Nearby</span>
-                    </div>
-                  </div>
+                  </span>
+                  <strong>Drop files or a folder here</strong>
+                  <small>Works on Windows, Android, iPhone &amp; Mac</small>
                 </div>
-                <span class="mock-send-btn">Send</span>
-              </div>
-
-              <div class="mock-label">Active transfer</div>
-              <div class="mock-transfer tabular">
-                <div class="mock-tx-head">
-                  <span class="mock-tx-title">2 items &rarr; Poco X4 Pro</span>
-                  <span class="mock-tx-meta">14.2 MiB/s &bull; 5m 4s left</span>
-                </div>
-                <div class="mock-bar"><span style="width: 44%"></span></div>
-                <div class="mock-file-list">
-                  <div class="mock-file">
-                    <div class="mock-file-row">
-                      <span>Vacation_4K.mp4</span>
-                      <span class="done-txt">Done &bull; 1.12 GiB</span>
-                    </div>
-                    <div class="mock-bar slim done"><span style="width: 100%"></span></div>
-                  </div>
-                  <div class="mock-file">
-                    <div class="mock-file-row">
-                      <span>Project_Backup.zip</span>
-                      <span class="active-txt">640 MiB / 2.40 GiB &bull; 1.76 GiB left</span>
-                    </div>
-                    <div class="mock-bar slim"><span style="width: 27%"></span></div>
-                  </div>
+                <div class="mock-code-row">
+                  <span>Direct encrypted browser transfer</span>
+                  <span>/send</span>
                 </div>
               </div>
             </div>
           </div>
+
+          <div class="preview-caption">
+            <span>Illustrative product preview &mdash; simulated demo data</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- 3-Way Mode Strip -->
-    <section class="mode-strip-section" aria-label="Transfer modes">
+    <!-- Trust Indicators -->
+    <section class="trust-strip-section" aria-label="Key guarantees">
       <div class="container">
-        <div class="mode-strip">
-          <div class="mode-item">
-            <span class="mode-tag">Fastest</span>
-            <h3>Same Wi-Fi (App)</h3>
-            <p>Direct local transfers with no internet required—best for big videos and entire folders.</p>
+        <div class="trust-strip">
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            No account required
+          </span>
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            No cloud file storage
+          </span>
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Encrypted transfers
+          </span>
+          <span class="trust-item">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            Windows, Android &amp; Browser
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-head">
+          <h2>How it works</h2>
+          <p>Three simple steps. Whether you&rsquo;re on the same Wi-Fi or miles apart.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-num">1</span>
+            <h3>Connect your devices</h3>
+            <p>Tap your device on the same Wi-Fi, scan a QR code, or enter a simple 4-digit code.</p>
           </div>
-          <div class="mode-item">
-            <span class="mode-tag">Anywhere</span>
-            <h3>Different Networks (4-digit code)</h3>
-            <p>Pair Windows &amp; Android across separate Wi-Fi or mobile data networks using a simple 4-digit code.</p>
+          <div class="step-card">
+            <span class="step-num">2</span>
+            <h3>Select your files</h3>
+            <p>Pick photos, videos, documents, copied text, or whole folders right from your device.</p>
           </div>
-          <div class="mode-item">
-            <span class="mode-tag">Zero install</span>
-            <h3>Browser Only (/send)</h3>
-            <p>Works right in Safari, Chrome, or Edge—ideal for iPhone, Mac, or sending to a friend quickly.</p>
+          <div class="step-card">
+            <span class="step-num">3</span>
+            <h3>Transfer them securely</h3>
+            <p>Approve on the receiving device and watch live progress as files arrive untouched.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Editorial Bento Features -->
+    <!-- Features -->
     <section class="section" id="features">
       <div class="container">
         <div class="section-head">
           <h2>Built for real files, not tiny attachments.</h2>
-          <p>Everything you need to move files reliably without fighting cables, cloud limits, or logins.</p>
+          <p>Everything you need to move files reliably without fighting cables, limits, or logins.</p>
         </div>
 
         <div class="bento-grid">
@@ -187,8 +263,8 @@
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
             </div>
-            <h3>Encrypted &amp; private</h3>
-            <p>Direct peer-to-peer encryption between your devices. Every incoming transfer waits for your approval first.</p>
+            <h3>Private by default</h3>
+            <p>Transfers are encrypted directly between your devices. Every incoming file waits for your approval first.</p>
           </article>
 
           <article class="bento-card med">
@@ -199,7 +275,7 @@
               </svg>
             </div>
             <h3>Pause, Resume &amp; Retry</h3>
-            <p>Wi-Fi hiccupped mid-transfer? Reconnect and tap Retry / Resume—already-verified chunks don&rsquo;t need to be sent again.</p>
+            <p>Wi-Fi dropped mid-transfer? Reconnect and tap Retry / Resume—verified chunks don&rsquo;t need to be sent again.</p>
           </article>
 
           <article class="bento-card wide">
@@ -211,7 +287,7 @@
               </svg>
             </div>
             <h3>Live per-file progress &amp; clear ETAs</h3>
-            <p>See every file in a multi-file batch with its own progress bar, remaining size, and clean minutes/hours time estimates on both sender and receiver.</p>
+            <p>See every file in a multi-file batch with its own progress bar, remaining size, and clear minutes/hours time estimates on both sender and receiver.</p>
           </article>
 
           <article class="bento-card half">
@@ -242,18 +318,25 @@
       </div>
     </section>
 
-    <!-- Install & Tips -->
+    <!-- Download -->
     <section class="section" id="install">
       <div class="container">
         <div class="section-head">
-          <h2>Ready in under a minute.</h2>
-          <p>Download the app for your device, or skip installation entirely with Web Send.</p>
+          <h2>Download Bilvro</h2>
+          <p>Install the native app for maximum speed and large folders, or use <a href="/send" style="color: var(--accent); border-bottom: 1px solid var(--accent-ring);">Web Send</a> with no install.</p>
         </div>
 
         <div class="install-grid">
           <div class="install-card">
             <div class="install-head">
-              <h3>Windows</h3>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="bento-icon" aria-hidden="true" style="width:34px;height:34px;border-radius:10px;">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 5.5L10.5 4.4v7.1H3V5.5zm0 13L10.5 19.6v-7.1H3v6zm8.6-14.3L21 2.9v8.6h-9.4V4.2zm0 15.6L21 21.1v-8.6h-9.4v7.3z" />
+                  </svg>
+                </span>
+                <h3>Windows</h3>
+              </div>
               <span class="size-pill tabular">19.4 MB &bull; ZIP</span>
             </div>
             <ol class="install-steps">
@@ -262,13 +345,23 @@
               <li>If SmartScreen appears, click <strong>More info &rarr; Run anyway</strong> (this release isn&rsquo;t code-signed yet).</li>
             </ol>
             <a class="btn btn-primary" href="https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip" download>
-              Download Bilvro-windows-x64.zip
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 5.5L10.5 4.4v7.1H3V5.5zm0 13L10.5 19.6v-7.1H3v6zm8.6-14.3L21 2.9v8.6h-9.4V4.2zm0 15.6L21 21.1v-8.6h-9.4v7.3z" />
+              </svg>
+              <span>Download for Windows</span>
             </a>
           </div>
 
           <div class="install-card">
             <div class="install-head">
-              <h3>Android</h3>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="bento-icon" aria-hidden="true" style="width:34px;height:34px;border-radius:10px;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M17.6 9.48l1.84-3.18a.65.65 0 1 0-1.12-.65l-1.88 3.24a11.43 11.43 0 0 0-8.88 0L5.68 5.65a.65.65 0 1 0-1.12.65l1.84 3.18A10.17 10.17 0 0 0 2 18h20a10.17 10.17 0 0 0-4.4-8.52zM8.5 14.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+                  </svg>
+                </span>
+                <h3>Android</h3>
+              </div>
               <span class="size-pill tabular">61.5 MB &bull; APK</span>
             </div>
             <ol class="install-steps">
@@ -277,7 +370,10 @@
               <li>Open Bilvro, allow permissions, and pick your folder under <strong>More &rarr; Save to &rarr; Change</strong>.</li>
             </ol>
             <a class="btn btn-secondary" href="https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk" download>
-              Download Bilvro-android-arm64.apk
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.6 9.48l1.84-3.18a.65.65 0 1 0-1.12-.65l-1.88 3.24a11.43 11.43 0 0 0-8.88 0L5.68 5.65a.65.65 0 1 0-1.12.65l1.84 3.18A10.17 10.17 0 0 0 2 18h20a10.17 10.17 0 0 0-4.4-8.52zM8.5 14.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+              </svg>
+              <span>Download for Android</span>
             </a>
           </div>
         </div>
@@ -328,23 +424,5 @@
       </nav>
     </div>
   </footer>
-
-  <script>
-    (() => {
-      const html = document.documentElement;
-      const saved = localStorage.getItem("lanxfer-theme");
-      if (saved === "light" || saved === "dark") {
-        html.setAttribute("data-theme", saved);
-      }
-      const btn = document.getElementById("theme-toggle");
-      if (btn) {
-        btn.addEventListener("click", () => {
-          const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          html.setAttribute("data-theme", next);
-          localStorage.setItem("lanxfer-theme", next);
-        });
-      }
-    })();
-  </script>
 </body>
 </html>

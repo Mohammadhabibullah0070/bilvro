@@ -1,0 +1,170 @@
+/* Bilvro Shared Design Tokens — Midnight Slate + Electric Sky / Cobalt Clean
+ * Single source of truth for / and /send across dark and light themes.
+ */
+
+:root,
+[data-theme="dark"] {
+  --bg: #090b10;
+  --bg-elev: #0e121a;
+  --surface: #121722;
+  --surface-soft: #192030;
+  --surface-hover: #20293d;
+
+  --border: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.24);
+
+  --text: #f8fafc;
+  --text-secondary: #b6c2d2;
+  --text-muted: #7e8da3;
+
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-2: #6366f1;
+  --accent-soft: rgba(56, 189, 248, 0.13);
+  --accent-2-soft: rgba(99, 102, 241, 0.14);
+  --accent-ring: rgba(56, 189, 248, 0.42);
+  --accent-foreground: #06131f;
+  --on-accent: var(--accent-foreground);
+  --focus-ring: #7dd3fc;
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.13);
+  --success-foreground: #052218;
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --on-danger: #230808;
+
+  --nav-bg: rgba(9, 11, 16, 0.68);
+  --nav-bg-scrolled: rgba(9, 11, 16, 0.88);
+  --backdrop: rgba(4, 6, 10, 0.72);
+  --mesh-a: rgba(56, 189, 248, 0.13);
+  --mesh-b: rgba(99, 102, 241, 0.13);
+  --grid-line: rgba(148, 163, 184, 0.06);
+  --spotlight: rgba(56, 189, 248, 0.12);
+
+  --shadow-sm: 0 8px 22px -12px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 18px 42px -16px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 32px 72px -24px rgba(0, 0, 0, 0.78);
+}
+
+[data-theme="light"] {
+  --bg: #f8fafc;
+  --bg-elev: #f1f5f9;
+  --surface: #ffffff;
+  --surface-soft: #eef2f7;
+  --surface-hover: #e2e8f0;
+
+  --border: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.18);
+
+  --text: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #5a697d;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-2: #4f46e5;
+  --accent-soft: rgba(37, 99, 235, 0.09);
+  --accent-2-soft: rgba(79, 70, 229, 0.09);
+  --accent-ring: rgba(37, 99, 235, 0.34);
+  --accent-foreground: #ffffff;
+  --on-accent: var(--accent-foreground);
+  --focus-ring: #2563eb;
+
+  --success: #059669;
+  --success-soft: rgba(5, 150, 105, 0.10);
+  --success-foreground: #ffffff;
+
+  --warning: #b45309;
+  --warning-soft: rgba(180, 83, 9, 0.10);
+
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --on-danger: #ffffff;
+
+  --nav-bg: rgba(248, 250, 252, 0.72);
+  --nav-bg-scrolled: rgba(248, 250, 252, 0.90);
+  --backdrop: rgba(15, 23, 42, 0.44);
+  --mesh-a: rgba(37, 99, 235, 0.09);
+  --mesh-b: rgba(79, 70, 229, 0.08);
+  --grid-line: rgba(15, 23, 42, 0.045);
+  --spotlight: rgba(37, 99, 235, 0.08);
+
+  --shadow-sm: 0 6px 18px -10px rgba(15, 23, 42, 0.10);
+  --shadow-md: 0 14px 32px -14px rgba(15, 23, 42, 0.13);
+  --shadow-lg: 0 28px 56px -22px rgba(15, 23, 42, 0.18);
+}
+
+:root {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

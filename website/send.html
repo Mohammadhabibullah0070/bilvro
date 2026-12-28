@@ -4,10 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/png" href="favicon.png" />
-  <title>Bilvro Web — Share Files in Browser (No Install)</title>
-  <meta name="description" content="Connect two devices with a 4-digit code or QR scan and transfer files directly peer-to-peer in your browser—no install required." />
+  <title>Bilvro Web — Share Files in Browser</title>
+  <meta name="description" content="Connect two devices with a 4-digit code or QR scan and transfer files directly in your browser—no install required." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230F766E'/%3E%3Cpath d='M16 26h26m-6-6 7 6-7 6M48 38H22m6-6-7 6 7 6' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/dist/blake3.umd.min.js" defer></script>
@@ -19,18 +22,18 @@
     <div class="container topbar-inner">
       <a href="/" class="brand">
         <span class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 9h12M13 5l4 4-4 4M19 15H7M11 11l-4 4 4 4" />
           </svg>
         </span>
         <span class="brand-text">
           <strong>Bilvro Web</strong>
-          <small>No install &bull; Peer&#8209;to&#8209;Peer</small>
+          <small>No install &bull; Direct transfer</small>
         </span>
       </a>
       <div class="topbar-actions">
-        <a href="/" class="pill-btn ghost">App</a>
-        <button id="theme-toggle" class="pill-btn ghost" type="button" aria-label="Toggle light or dark theme">
+        <a href="/" class="pill-btn ghost compact-btn">Home</a>
+        <button id="theme-toggle" class="pill-btn compact-btn" type="button" aria-label="Toggle light or dark theme">
           <span id="theme-label">Light</span>
         </button>
       </div>
@@ -39,11 +42,40 @@
 
   <main class="container web-main">
     <section class="web-hero">
-      <span id="conn-badge" class="badge">Starting session&hellip;</span>
-      <h1>Share files without installing anything.</h1>
+      <span id="conn-badge" class="badge">Getting ready&hellip;</span>
+      <h1>What would you like to do?</h1>
       <p class="subtitle">
-        Scan the QR code or enter the 4&#8209;digit code to connect directly over encrypted WebRTC.
+        Pick an option below to connect another device with a 4&#8209;digit code or QR scan. No accounts or cloud uploads.
       </p>
+    </section>
+
+    <!-- Calm consumer entry cards (presentation-only shortcut to existing panels) -->
+    <section class="choice-grid" aria-label="Quick actions">
+      <button id="choice-send" class="choice-card" type="button">
+        <span class="choice-icon" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19V5" />
+            <path d="M5 12l7-7 7 7" />
+          </svg>
+        </span>
+        <span>
+          <strong>Send Files</strong>
+          <span>Share files and folders with another device.</span>
+        </span>
+      </button>
+
+      <button id="choice-receive" class="choice-card" type="button">
+        <span class="choice-icon" aria-hidden="true">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 5v14" />
+            <path d="M19 12l-7 7-7-7" />
+          </svg>
+        </span>
+        <span>
+          <strong>Receive Files</strong>
+          <span>Get files from another connected device.</span>
+        </span>
+      </button>
     </section>
 
     <!-- Navigation tabs matching native app -->
@@ -57,12 +89,12 @@
     <!-- TAB: Pair / Send -->
     <section id="tab-pair" class="tab-panel">
       <div id="connect-grid" class="web-grid">
-        <div class="card">
+        <div id="host-card" class="card">
           <div class="card-head">
             <h2>This device</h2>
-            <span class="badge small">10 min</span>
+            <span class="badge small">Valid 10 min</span>
           </div>
-          <p class="muted-small">Share this 4&#8209;digit code or scan the QR below.</p>
+          <p class="muted-small">To receive or let another device connect, share this code or QR.</p>
 
           <button id="copy-pin-btn" class="pin-box" type="button" title="Click to copy 4-digit code">
             <small>4-DIGIT CODE &bull; TAP TO COPY</small>
@@ -79,12 +111,14 @@
           </div>
         </div>
 
-        <div class="card">
+        <div id="join-card" class="card">
           <div class="card-head">
             <h2>Connect to another device</h2>
           </div>
           <p class="muted-small">Scan the QR code or enter the 4&#8209;digit code shown on the other device.</p>
-          <button id="open-scanner-btn" class="pill-btn primary" type="button" style="width:100%; justify-content:center; margin-bottom:12px;">Scan QR code</button>
+          <button id="open-scanner-btn" class="pill-btn primary" type="button" style="width:100%; justify-content:center; margin-bottom:12px;">
+            Scan QR code
+          </button>
           <form id="join-form" class="join-form">
             <input
               id="join-pin"
@@ -98,7 +132,7 @@
             />
             <button id="join-btn" class="pill-btn primary" type="submit">Connect</button>
           </form>
-          <p id="status-text" class="status-text">Waiting for connection&hellip;</p>
+          <p id="status-text" class="status-text">Waiting for a connection&hellip;</p>
         </div>
       </div>
 
@@ -106,7 +140,7 @@
       <div id="transfer-panel" class="card" hidden>
         <div class="card-head">
           <div>
-            <span class="badge small">Connected peer&#8209;to&#8209;peer</span>
+            <span class="badge small success-badge">Connected directly</span>
             <h2 id="connected-title" style="margin-top:8px;">Ready to send files</h2>
           </div>
           <button id="disconnect-btn" class="pill-btn ghost" type="button">Disconnect</button>
@@ -115,11 +149,18 @@
         <div id="dropzone" class="dropzone">
           <input id="file-input" type="file" multiple hidden />
           <input id="folder-input" type="file" webkitdirectory multiple hidden />
-          <strong>Add files or a folder to send</strong>
-          <small>Drag &amp; drop here, or use the buttons below &bull; any file type</small>
+          <span class="dropzone-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+          </span>
+          <strong>Drop files or a folder here</strong>
+          <small>Or browse from your device &bull; any file type</small>
           <div class="btn-row" style="margin-top:10px; justify-content:center;">
-            <button id="pick-files-btn" class="pill-btn primary" type="button">Add files</button>
-            <button id="pick-folder-btn" class="pill-btn" type="button">Add folder</button>
+            <button id="pick-files-btn" class="pill-btn primary" type="button">Browse files</button>
+            <button id="pick-folder-btn" class="pill-btn" type="button">Browse folder</button>
           </div>
         </div>
 
@@ -128,16 +169,16 @@
           <div class="card-head" style="margin-top:16px;">
             <strong id="queue-summary">0 items selected</strong>
             <div class="btn-row">
-              <button id="clear-queue-btn" class="pill-btn ghost" type="button">Clear</button>
-              <button id="send-queue-btn" class="pill-btn primary" type="button">Send now</button>
+              <button id="clear-queue-btn" class="pill-btn ghost compact-btn" type="button">Clear</button>
+              <button id="send-queue-btn" class="pill-btn primary compact-btn" type="button">Send now</button>
             </div>
           </div>
           <div id="queue-list" class="queue-list"></div>
         </div>
       </div>
 
-      <!-- Incoming approval modal/banner (always visible when an offer arrives) -->
-      <div id="incoming-card" class="card incoming-box" hidden style="margin-top:14px;">
+      <!-- Incoming approval card (always visible when an offer arrives) -->
+      <div id="incoming-card" class="card incoming-box" hidden style="margin-top:16px;">
         <strong id="incoming-title">Incoming file</strong>
         <p id="incoming-meta" class="muted-small" style="margin-top:4px;"></p>
         <div class="btn-row">
@@ -151,7 +192,7 @@
     <section id="tab-transfers" class="tab-panel" hidden>
       <div id="transfers-empty" class="card empty-card">
         <strong>No active transfers</strong>
-        <p class="muted-small">Send files or accept an incoming request to watch progress here.</p>
+        <p class="muted-small" style="margin-bottom:0;">Send files or accept an incoming request to watch live progress here.</p>
       </div>
       <div id="progress-list" class="progress-list"></div>
     </section>
@@ -161,9 +202,9 @@
       <div class="card">
         <div class="card-head">
           <h2>Transfer history</h2>
-          <button id="clear-history-btn" class="pill-btn ghost" type="button">Clear history</button>
+          <button id="clear-history-btn" class="pill-btn ghost compact-btn" type="button">Clear history</button>
         </div>
-        <p id="history-empty" class="muted-small">No transfers recorded yet. History is saved only in this browser.</p>
+        <p id="history-empty" class="muted-small" style="margin-bottom:0;">No transfers recorded yet. History stays only in this browser.</p>
         <div id="history-list" class="history-list"></div>
       </div>
     </section>
@@ -172,15 +213,15 @@
     <section id="tab-settings" class="tab-panel" hidden>
       <div class="settings-grid">
         <div class="card">
-          <h2>This device</h2>
+          <h2 style="margin-bottom:8px;">This device</h2>
           <div class="setting-row">
             <label for="device-name-input">Device name</label>
             <input id="device-name-input" class="text-input" type="text" maxlength="40" placeholder="e.g. Alex's Phone" />
           </div>
           <div class="setting-row">
-            <label for="conflict-select">Duplicate file policy</label>
+            <label for="conflict-select">Duplicate files</label>
             <select id="conflict-select" class="text-input">
-              <option value="keep_both">Keep Both (rename to file (1).ext)</option>
+              <option value="keep_both">Keep Both (file (1).ext)</option>
               <option value="skip">Skip Existing</option>
               <option value="replace">Replace Existing</option>
               <option value="ask">Ask before saving</option>
@@ -192,32 +233,32 @@
               <div id="save-dir-label" class="muted-small" style="margin:2px 0 0;">Browser Downloads (default)</div>
             </div>
             <div class="btn-row">
-              <button id="reset-dest-btn" class="pill-btn ghost" type="button" hidden>Default</button>
-              <button id="pick-dest-btn" class="pill-btn" type="button">Change</button>
+              <button id="reset-dest-btn" class="pill-btn ghost compact-btn" type="button" hidden>Default</button>
+              <button id="pick-dest-btn" class="pill-btn compact-btn" type="button">Change</button>
             </div>
           </div>
         </div>
 
         <div class="card">
-          <h2>Appearance &amp; Alerts</h2>
+          <h2 style="margin-bottom:8px;">Appearance &amp; alerts</h2>
           <div class="setting-row">
             <span>Theme</span>
             <div class="btn-row">
-              <button id="set-light-btn" class="pill-btn" type="button">Light</button>
-              <button id="set-dark-btn" class="pill-btn" type="button">Dark</button>
+              <button id="set-light-btn" class="pill-btn compact-btn" type="button">Light</button>
+              <button id="set-dark-btn" class="pill-btn compact-btn" type="button">Dark</button>
             </div>
           </div>
           <div class="setting-row">
             <span>Text size</span>
             <div class="btn-row">
-              <button class="pill-btn text-size-btn" data-scale="1" type="button">100%</button>
-              <button class="pill-btn text-size-btn" data-scale="1.15" type="button">115%</button>
-              <button class="pill-btn text-size-btn" data-scale="1.3" type="button">130%</button>
+              <button class="pill-btn compact-btn text-size-btn" data-scale="1" type="button">100%</button>
+              <button class="pill-btn compact-btn text-size-btn" data-scale="1.15" type="button">115%</button>
+              <button class="pill-btn compact-btn text-size-btn" data-scale="1.3" type="button">130%</button>
             </div>
           </div>
           <div class="setting-row">
-            <span>Desktop notifications</span>
-            <button id="notify-btn" class="pill-btn" type="button">Enable</button>
+            <span>Notifications</span>
+            <button id="notify-btn" class="pill-btn compact-btn" type="button">Enable</button>
           </div>
         </div>
 
@@ -225,16 +266,16 @@
           <div class="card-head">
             <h2>Recent paired devices</h2>
           </div>
-          <p id="trusted-empty" class="muted-small">No devices paired in this browser yet.</p>
+          <p id="trusted-empty" class="muted-small" style="margin-bottom:0;">No devices paired in this browser yet.</p>
           <div id="trusted-list" class="history-list"></div>
         </div>
 
         <div class="card note-box">
-          <strong>Honest browser limits:</strong>
+          <strong>Good to know:</strong>
           <ul>
-            <li>Signaling uses PeerJS only to match the 4&#8209;digit code; <strong>file bytes go directly device&#8209;to&#8209;device</strong> (encrypted WebRTC).</li>
-            <li>Keep this tab open during transfers. Refreshing or locking iPhone Safari stops an active transfer.</li>
-            <li>Best up to <strong>~1&ndash;2 GB on phones</strong> (iPhone: ~200 MB&ndash;1 GB). For <strong>10 GB&ndash;1 TB, full offline Wi&#8209;Fi, and crash resume</strong>, <a href="/">download the native app</a>.</li>
+            <li>The 4&#8209;digit code only pairs your devices; <strong>files transfer directly</strong> and stay encrypted.</li>
+            <li>Keep this tab open while transferring. Locking iPhone Safari can pause or stop a transfer.</li>
+            <li>Best up to <strong>~1&ndash;2 GB on phones</strong>. For huge videos, full folders &amp; offline Wi&#8209;Fi, <a href="/#install">download the native app</a>.</li>
           </ul>
         </div>
       </div>
@@ -249,14 +290,14 @@
         <button id="close-scanner-btn" class="pill-btn ghost compact-btn" type="button">Close</button>
       </div>
       <div id="qr-reader" class="qr-reader"></div>
-      <p id="qr-scan-status" class="muted-small" style="margin:10px 0 0; text-align:center;">Point your camera at the QR code on the other device.</p>
+      <p id="qr-scan-status" class="muted-small" style="margin:12px 0 0; text-align:center;">Point your camera at the QR code on the other device.</p>
     </div>
   </div>
 
   <!-- Cancel confirmation modal -->
   <div id="confirm-modal" class="modal-backdrop" hidden>
     <div class="card modal-card">
-      <h3>Cancel this transfer?</h3>
+      <h3 style="margin-bottom:8px;">Cancel this transfer?</h3>
       <p id="confirm-body" class="muted-small"></p>
       <div class="btn-row" style="justify-content:flex-end;">
         <button id="confirm-keep" class="pill-btn" type="button">Keep going</button>
@@ -269,9 +310,37 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>Bilvro Web &bull; Encrypted WebRTC peer&#8209;to&#8209;peer</span>
-      <a href="/#features">See full size limits</a>
+      <span><strong>Bilvro Web</strong> &bull; Private &amp; encrypted direct transfer</span>
+      <a href="/#install">Download desktop &amp; Android apps</a>
     </div>
   </footer>
+
+  <!-- Presentation-only helper for Send/Receive entry choice cards (touches zero send.js logic) -->
+  <script>
+    (() => {
+      const sendBtn = document.getElementById("choice-send");
+      const recvBtn = document.getElementById("choice-receive");
+      const hostCard = document.getElementById("host-card");
+      const joinCard = document.getElementById("join-card");
+      const pairTab = document.querySelector('.web-tab[data-tab="pair"]');
+
+      function highlight(btn, target, focusId) {
+        if (pairTab && !pairTab.classList.contains("active")) pairTab.click();
+        sendBtn?.classList.toggle("is-selected", btn === sendBtn);
+        recvBtn?.classList.toggle("is-selected", btn === recvBtn);
+        hostCard?.classList.toggle("is-highlighted", target === hostCard);
+        joinCard?.classList.toggle("is-highlighted", target === joinCard);
+        const panel = document.getElementById("transfer-panel");
+        const scrollEl = panel && !panel.hidden ? panel : target;
+        scrollEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        if (focusId) {
+          setTimeout(() => document.getElementById(focusId)?.focus(), 220);
+        }
+      }
+
+      sendBtn?.addEventListener("click", () => highlight(sendBtn, joinCard, "join-pin"));
+      recvBtn?.addEventListener("click", () => highlight(recvBtn, hostCard, null));
+    })();
+  </script>
 </body>
 </html>
