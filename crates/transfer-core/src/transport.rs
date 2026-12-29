@@ -50,6 +50,11 @@ fn lan_transport_config() -> Arc<quinn::TransportConfig> {
         cfg.receive_window(win);
     }
     cfg.send_window(32 * 1024 * 1024);
+    // Keep background/paused connections alive across brief mobile Wi-Fi power-save dips.
+    cfg.keep_alive_interval(Some(std::time::Duration::from_secs(5)));
+    if let Ok(timeout) = quinn::IdleTimeout::try_from(std::time::Duration::from_secs(120)) {
+        cfg.max_idle_timeout(Some(timeout));
+    }
     Arc::new(cfg)
 }
 
