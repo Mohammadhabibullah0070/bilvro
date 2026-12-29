@@ -270,6 +270,18 @@ class MainActivity : NativeActivity() {
     }
 
     @Suppress("unused")
+    fun getSavedDestDirectPath(): String {
+        val raw = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_DEST_TREE_URI, null) ?: return ""
+        return try {
+            resolveDirectPath(Uri.parse(raw), isTree = true) ?: ""
+        } catch (e: Exception) {
+            Log.d("Bilvro", "getSavedDestDirectPath failed: ${e.message}")
+            ""
+        }
+    }
+
+    @Suppress("unused")
     fun exportReceivedDir(stagingPath: String): Boolean {
         val raw = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_DEST_TREE_URI, null) ?: return false
@@ -285,10 +297,18 @@ class MainActivity : NativeActivity() {
         }
         val srcRoot = File(stagingPath)
         if (!srcRoot.exists() || !srcRoot.isDirectory) return false
-        val buf = ByteArray(256 * 1024)
-        val ok = exportDirRecursive(treeUri, rootDocId, srcRoot, buf)
+        val folderLabel = try {
+            formatTreeLabel(treeUri)
+        } catch (_: Exception) {
+            "selected folder"
+        }
+        val buf = ByteArray(1024 * 1024)
+        nativeOnStatusMessage("Saving to $folderLabel…")
+        val ok = exportDirRecursive(treeUri, rootDocId, srcRoot, buf, folderLabel)
         if (ok) {
             srcRoot.deleteRecursively()
+        } else {
+            Log.d("Bilvro", "exportReceivedDir finished with errors for $stagingPath")
         }
         return ok
     }
@@ -297,7 +317,8 @@ class MainActivity : NativeActivity() {
         treeUri: Uri,
         parentDocId: String,
         localDir: File,
-        buf: ByteArray
+        buf: ByteArray,
+        folderLabel: String
     ): Boolean {
         val children = localDir.listFiles() ?: return true
         var allOk = true
@@ -310,10 +331,11 @@ class MainActivity : NativeActivity() {
                     continue
                 }
                 val subId = DocumentsContract.getDocumentId(subUri)
-                if (!exportDirRecursive(treeUri, subId, entry, buf)) {
+                if (!exportDirRecursive(treeUri, subId, entry, buf, folderLabel)) {
                     allOk = false
                 }
             } else if (entry.isFile) {
+                nativeOnStatusMessage("Saving to $folderLabel: ${entry.name}…")
                 val outUri = try {
                     DocumentsContract.createDocument(
                         contentResolver,
@@ -321,7 +343,8 @@ class MainActivity : NativeActivity() {
                         "application/octet-stream",
                         entry.name
                     )
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.d("Bilvro", "createDocument failed for ${entry.name}: ${e.message}")
                     null
                 }
                 if (outUri == null) {
@@ -338,7 +361,8 @@ class MainActivity : NativeActivity() {
                             }
                         } ?: run { allOk = false }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.d("Bilvro", "Export copy failed for ${entry.name}: ${e.message}")
                     allOk = false
                 }
             }

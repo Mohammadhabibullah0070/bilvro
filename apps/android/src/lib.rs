@@ -166,6 +166,27 @@ mod jni_bridge {
         if s.is_empty() { None } else { Some(s) }
     }
 
+    pub fn get_saved_dest_direct_path() -> Option<PathBuf> {
+        let ctx = ANDROID_CTX.get()?;
+        let mut env = ctx.vm.attach_current_thread().ok()?;
+        let val = env
+            .call_method(
+                ctx.activity.as_obj(),
+                "getSavedDestDirectPath",
+                "()Ljava/lang/String;",
+                &[],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        if val.is_null() {
+            return None;
+        }
+        let jstr = JString::from(val);
+        let s: String = env.get_string(&jstr).ok()?.into();
+        if s.is_empty() { None } else { Some(PathBuf::from(s)) }
+    }
+
     pub fn export_received_dir(staging_path: &std::path::Path) -> bool {
         let Some(ctx) = ANDROID_CTX.get() else {
             return false;
@@ -1606,8 +1627,13 @@ fn android_main(app: slint::android::AndroidApp) {
                                 }
                             });
 
+                            let direct_dest = jni_bridge::get_saved_dest_direct_path();
                             let has_custom_dest = jni_bridge::get_saved_dest_label().is_some();
-                            let stage_dir = if has_custom_dest {
+                            let needs_saf_export = direct_dest.is_none() && has_custom_dest;
+                            let stage_dir = if let Some(dir) = direct_dest {
+                                let _ = std::fs::create_dir_all(&dir);
+                                dir
+                            } else if has_custom_dest {
                                 let d = dest_conn.join(format!("stage_{transfer_id}"));
                                 let _ = std::fs::create_dir_all(&d);
                                 d
@@ -1633,7 +1659,17 @@ fn android_main(app: slint::android::AndroidApp) {
                             .await
                             {
                                 Ok(summary) => {
-                                    if has_custom_dest {
+                                    if needs_saf_export {
+                                        let dest_name = jni_bridge::get_saved_dest_label()
+                                            .unwrap_or_else(|| "selected folder".into());
+                                        let weak_exp = weak_conn.clone();
+                                        let exp_msg = format!("Saving to {dest_name}…");
+                                        let _ = slint::invoke_from_event_loop(move || {
+                                            if let Some(ui) = weak_exp.upgrade() {
+                                                ui.set_incoming_status(exp_msg.clone().into());
+                                                ui.set_toast_text(exp_msg.into());
+                                            }
+                                        });
                                         let _ = jni_bridge::export_received_dir(&stage_dir);
                                     }
                                     let msg = format!(
