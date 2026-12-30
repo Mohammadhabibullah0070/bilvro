@@ -219,10 +219,13 @@
   applyTheme(localStorage.getItem(STORAGE.theme) || "dark");
 
   const applyScale = (scale) => {
-    document.body.style.fontSize = `${Math.round(scale * 100)}%`;
-    localStorage.setItem(STORAGE.scale, String(scale));
+    const safe = Number.isFinite(scale) && scale > 0.5 && scale < 2 ? scale : 1;
+    document.documentElement.style.setProperty("--text-scale", String(safe));
+    document.documentElement.style.fontSize = `${Math.round(safe * 100)}%`;
+    document.body.style.fontSize = "";
+    localStorage.setItem(STORAGE.scale, String(safe));
     document.querySelectorAll(".text-size-btn").forEach((b) => {
-      b.classList.toggle("primary", Number(b.dataset.scale) === scale);
+      b.classList.toggle("primary", Number(b.dataset.scale) === safe);
     });
   };
   applyScale(Number(localStorage.getItem(STORAGE.scale) || "1"));

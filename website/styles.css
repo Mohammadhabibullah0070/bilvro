@@ -51,13 +51,13 @@
 }
 
 .brand-text strong {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .brand-text small {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--text-scale, 1));
   color: var(--text-muted);
 }
 
@@ -106,7 +106,7 @@
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--text-scale, 1));
   font-weight: 600;
   line-height: 1;
 }
@@ -137,7 +137,7 @@
 
 .badge.small {
   padding: 4px 10px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--text-scale, 1));
 }
 
 .badge.small::before {
@@ -205,7 +205,7 @@
 
 .choice-card > span:not(.choice-icon) strong {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -213,7 +213,7 @@
 .choice-card > span:not(.choice-icon) span {
   display: block;
   margin-top: 2px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   color: var(--text-secondary);
 }
 
@@ -246,7 +246,7 @@
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -270,7 +270,7 @@
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   font-weight: 700;
   display: inline-grid;
   place-items: center;
@@ -294,14 +294,14 @@
 
 .card h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .card h3 {
   margin: 0;
-  font-size: 16.5px;
+  font-size: calc(16.5px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -316,7 +316,7 @@
 
 .muted-small {
   margin: 0 0 14px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   color: var(--text-secondary);
 }
 
@@ -357,7 +357,7 @@
 }
 
 .pin-box small {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--text-scale, 1));
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-secondary);
@@ -415,7 +415,7 @@
   border: 1px solid var(--border-strong);
   background: var(--bg-elev);
   color: var(--text);
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--text-scale, 1));
   transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
@@ -447,7 +447,7 @@ select.text-input {
 
 .status-text {
   margin: 14px 0 0;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   color: var(--text-muted);
 }
 
@@ -470,7 +470,7 @@ select.text-input {
   border: 1px solid var(--border-strong);
   background: var(--surface-soft);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -528,7 +528,7 @@ select.text-input {
 .pill-btn.compact-btn {
   min-height: 36px;
   padding: 0 13px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--text-scale, 1));
 }
 
 /* ─── Dropzone & Queue ──────────────────────────────────────────────── */
@@ -564,12 +564,12 @@ select.text-input {
 }
 
 .dropzone strong {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 700;
 }
 
 .dropzone small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   color: var(--text-muted);
 }
 
@@ -598,7 +598,7 @@ select.text-input {
 .queue-name {
   flex: 1;
   min-width: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -606,7 +606,7 @@ select.text-input {
 }
 
 .queue-size {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--text-scale, 1));
   color: var(--text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -619,7 +619,7 @@ select.text-input {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale, 1));
   line-height: 1;
   cursor: pointer;
   display: grid;
@@ -641,7 +641,7 @@ select.text-input {
 
 .incoming-box strong {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 700;
 }
 
@@ -653,7 +653,7 @@ select.text-input {
 
 .empty-card strong {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   margin-bottom: 6px;
 }
 
@@ -680,7 +680,7 @@ select.text-input {
 }
 
 .progress-name {
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--text-scale, 1));
   font-weight: 700;
   min-width: 0;
   overflow: hidden;
@@ -689,7 +689,7 @@ select.text-input {
 }
 
 .progress-state {
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   font-weight: 600;
   color: var(--accent);
   white-space: nowrap;
@@ -716,7 +716,7 @@ select.text-input {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--text-scale, 1));
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -739,7 +739,7 @@ select.text-input {
 
 .history-info strong {
   display: block;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale, 1));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -747,7 +747,7 @@ select.text-input {
 
 .history-info small {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
 }
 
 /* ─── Settings ──────────────────────────────────────────────────────── */
@@ -758,7 +758,7 @@ select.text-input {
   gap: 14px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale, 1));
 }
 
 .setting-row:last-child {
@@ -784,7 +784,7 @@ select.text-input {
   margin: 10px 0 0;
   padding-left: 18px;
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   display: grid;
   gap: 6px;
 }
@@ -831,7 +831,7 @@ select.text-input {
   background: var(--surface);
   border: 1px solid var(--accent);
   color: var(--text);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text-scale, 1));
   font-weight: 600;
   box-shadow: var(--shadow-md);
   white-space: nowrap;
@@ -851,7 +851,7 @@ select.text-input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   color: var(--text-muted);
 }
 
@@ -892,7 +892,7 @@ select.text-input {
     flex: 1;
     justify-content: center;
     padding: 0 10px;
-    font-size: 12.5px;
+    font-size: calc(12.5px * var(--text-scale, 1));
   }
 
   .join-form {
