@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/png" href="favicon.png" />
   <title>Bilvro Web — Share Files Directly in Your Browser</title>
-  <meta name="description" content="Use Bilvro Web to connect two devices with a 4-digit code or QR scan and transfer files directly in your browser—no install or account required." />
+  <meta name="description" content="Use Bilvro Web to connect two devices with a 6-digit code or QR scan and transfer files directly in your browser—no install or account required." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://bilvro.vercel.app/send" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Bilvro" />
   <meta property="og:title" content="Bilvro Web — Share Files Directly in Your Browser" />
-  <meta property="og:description" content="Connect two devices with a 4-digit code or QR scan and send files directly in your browser—no install required." />
+  <meta property="og:description" content="Connect two devices with a 6-digit code or QR scan and send files directly in your browser—no install required." />
   <meta property="og:url" content="https://bilvro.vercel.app/send" />
   <meta property="og:image" content="https://bilvro.vercel.app/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,7 +23,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/dist/blake3.umd.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="send.js?v=8" defer></script>
+  <script src="send.js?v=9" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -104,9 +104,9 @@
           </div>
           <p class="muted-small">To receive or let another device connect, share this code or QR.</p>
 
-          <button id="copy-pin-btn" class="pin-box" type="button" title="Click to copy 4-digit code">
-            <small>4-DIGIT CODE &bull; TAP TO COPY</small>
-            <strong id="my-pin">----</strong>
+          <button id="copy-pin-btn" class="pin-box" type="button" title="Click to copy 6-digit code">
+            <small>6-DIGIT CODE &bull; TAP TO COPY</small>
+            <strong id="my-pin">------</strong>
           </button>
 
           <div class="btn-row">
@@ -133,9 +133,9 @@
               class="text-input pin-input"
               type="text"
               inputmode="numeric"
-              maxlength="4"
-              placeholder="e.g. 4829"
-              aria-label="4-digit pairing code"
+              maxlength="6"
+              placeholder="e.g. 482910"
+              aria-label="6-digit pairing code"
               required
             />
             <button id="join-btn" class="pill-btn primary" type="submit">Connect</button>

@@ -489,14 +489,14 @@ impl Session {
         self.signal_retry_at = None;
         self.restart_signal();
         self.emit(InternetEvent::Status(
-            "Registering your 4-digit internet code...".into(),
+            "Registering your 6-digit internet code...".into(),
         ));
     }
 
     async fn begin_join(&mut self, pin: String) {
         let pin = pin.trim().to_owned();
-        if pin.len() != 4 || !pin.bytes().all(|b| b.is_ascii_digit()) {
-            self.emit(InternetEvent::Error("Enter a 4-digit code".into()));
+        if pin.len() != 6 || !pin.bytes().all(|b| b.is_ascii_digit()) {
+            self.emit(InternetEvent::Error("Enter a 6-digit code".into()));
             return;
         }
         let target_id = format!("{ROOM_PREFIX}{pin}");
@@ -1535,7 +1535,7 @@ impl Session {
                     "EXPIRE" => {
                         if self.join_target.is_some() {
                             self.emit(InternetEvent::Error(
-                                "No device found with that 4-digit code. Check the code on the other device and try again."
+                                "No device found with that 6-digit code. Check the code on the other device and try again."
                                     .into(),
                             ));
                             if self.conn.is_some() {
@@ -3109,14 +3109,9 @@ fn rate(bytes: u64, started: Instant) -> f64 {
 }
 
 fn generate_pin() -> String {
-    if let Ok(pin) = crate::pairing::generate_pin_4() {
-        return pin;
-    }
-    let ns = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.subsec_nanos())
-        .unwrap_or(0);
-    format!("{:04}", u32::from(ns) % 10_000)
+    let raw = random_bytes::<4>();
+    let n = u32::from_le_bytes(raw) % 1_000_000;
+    format!("{n:06}")
 }
 
 fn random_bytes<const N: usize>() -> [u8; N] {

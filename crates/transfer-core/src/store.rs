@@ -503,6 +503,21 @@ impl TransferStore {
         Ok(deleted)
     }
 
+    pub fn list_file_names(&self, transfer_id: &str) -> Result<Vec<String>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn.prepare(
+            "SELECT rel_path FROM transfer_entries
+             WHERE transfer_id = ?1 AND kind = 'file'
+             ORDER BY entry_id ASC",
+        )?;
+        let rows = stmt.query_map(params![transfer_id], |row| row.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
     pub fn list_dir_entries(&self, transfer_id: &str) -> Result<Vec<String>> {
         let conn = self.lock_conn()?;
         let mut stmt = conn.prepare(

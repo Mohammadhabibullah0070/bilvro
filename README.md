@@ -18,7 +18,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 
 | Windows (64-bit) | Android (arm64) | No Install Needed |
 | :---: | :---: | :---: |
-| [**Download ZIP (19.5 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
+| [**Download ZIP (19.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.8 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
 
 [Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
 
@@ -31,7 +31,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 | Option | Best for | Needs same Wi-Fi? | Works on |
 | :--- | :--- | :---: | :--- |
 | **Same Wi-Fi (App)** | Huge videos, whole folders, fastest speeds | Yes | Windows & Android |
-| **Different Networks (App)** | Sending across Wi-Fi & mobile data with a 4-digit code | No | Windows & Android |
+| **Different Networks (App)** | Sending across Wi-Fi & mobile data with a 6-digit code | No | Windows & Android |
 | **Browser Only (`/send`)** | Quick sharing with zero installation | No | Windows, Android, iPhone & Mac |
 
 ---
@@ -39,7 +39,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 ## What Bilvro does
 
 - **Any file, any size** — photos, videos, `.mkv`, `.zip`, PDFs, and whole folders stay intact and untouched.
-- **Same Wi-Fi or anywhere** — send locally at full Wi-Fi speed with no internet, or across different networks using a 4-digit code.
+- **Same Wi-Fi or anywhere** — send locally at full Wi-Fi speed with no internet, or across different networks using a 6-digit code.
 - **Live progress you can actually read** — per-file progress bars, clear time remaining (`s` / `m` / `h`), and one-tap **Pause / Resume / Cancel**.
 - **Built for real-life interruptions** — if Wi-Fi drops, just reconnect and tap **Retry / Resume** without starting from scratch.
 - **Everyday conveniences** — share directly from Android Gallery (`Share → Bilvro`), send copied text or links in one tap, and set a custom device name.
@@ -54,14 +54,14 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 2. On **Home**, tap the other device when it appears.
 3. Add your files or folders, click **Send encrypted**, and tap **Accept** on the other device.
 
-### Option B — Different networks (4-digit code)
+### Option B — Different networks (6-digit code)
 1. Open **Pair → Internet pair (across networks)** on both devices.
-2. On one device, tap **Host internet code** to get a 4-digit code.
+2. On one device, tap **Host internet code** to get a 6-digit code.
 3. Enter that code on the other device, tap **Join over internet**, then go to **Send** and share your files.
 
 ### Option C — No install (browser)
 1. Open **[bilvro.vercel.app/send](https://bilvro.vercel.app/send)** in any browser (works on iPhone, Mac, Windows, and Android).
-2. Share the 4-digit code shown on screen with the other person (in another browser or inside the Bilvro app).
+2. Share the 6-digit code shown on screen with the other person (in another browser or inside the Bilvro app).
 3. Drop your files in and accept the transfer.
 
 ---
@@ -69,12 +69,12 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 ## How to install
 
 ### Windows (`Bilvro-windows-x64.zip`)
-1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)** (19.5 MB).
+1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)** (19.6 MB).
 2. Right-click the ZIP → **Extract All…**, then double-click `lan-transfer-app.exe`.
 3. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** (this release isn't code-signed yet).
 
 ### Android (`Bilvro-android-arm64.apk`)
-1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)** (37.7 MB).
+1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)** (37.8 MB).
 2. Tap the downloaded APK to install. If prompted, enable **Allow from this source**.
 3. Open **Bilvro** and allow the Wi-Fi / notification permissions. To pick where received files go, open **More → Save to → Change**.
 

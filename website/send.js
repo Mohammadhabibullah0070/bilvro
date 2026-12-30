@@ -1412,7 +1412,7 @@
   const generatePin = () => {
     const arr = new Uint32Array(1);
     crypto.getRandomValues(arr);
-    return String(arr[0] % 10000).padStart(4, "0");
+    return String(arr[0] % 1000000).padStart(6, "0");
   };
 
   const renderQr = (pin) => {
@@ -1432,10 +1432,10 @@
     pendingConn = null;
     peerOpen = false;
     myPin = "";
-    myPinEl.textContent = "----";
+    myPinEl.textContent = "------";
     qrWrap.hidden = true;
     connBadge.textContent = "Starting session…";
-    setStatus("Registering your 4-digit code…");
+    setStatus("Registering your 6-digit code…");
     if (peer) {
       try {
         peer.destroy();
@@ -1468,7 +1468,7 @@
       setStatus("Waiting for the other device…");
       renderQr(hostPin);
       const urlCode = new URLSearchParams(location.search).get("code");
-      if (urlCode && /^\d{4}$/.test(urlCode)) {
+      if (urlCode && /^\d{6}$/.test(urlCode)) {
         joinPinInput.value = urlCode;
         connectToPin(urlCode);
       }
@@ -1505,7 +1505,7 @@
           clearConnectTimer();
         }
         connBadge.textContent = peerOpen ? "Ready to pair" : "Code not found";
-        setStatus("No device found with that 4-digit code. Check the code on the other device and try again.");
+        setStatus("No device found with that 6-digit code. Check the code on the other device and try again.");
         showToast("Code not found");
         return;
       }
@@ -1519,8 +1519,8 @@
   };
 
   const connectToPin = (pin) => {
-    if (!/^\d{4}$/.test(pin)) {
-      showToast("Enter a 4-digit code");
+    if (!/^\d{6}$/.test(pin)) {
+      showToast("Enter a 6-digit code");
       return;
     }
     if (!peer || peer.destroyed) {
@@ -1660,7 +1660,7 @@
 
   newPinBtn.addEventListener("click", () => {
     startHost();
-    showToast("Generated new 4-digit code");
+    showToast("Generated new 6-digit code");
   });
 
   joinForm.addEventListener("submit", (e) => {
@@ -1728,7 +1728,7 @@
 
   openScannerBtn.addEventListener("click", async () => {
     if (typeof window.Html5Qrcode !== "function") {
-      showToast("QR scanner unavailable — enter the 4-digit code below.");
+      showToast("QR scanner unavailable — enter the 6-digit code below.");
       return;
     }
     qrScanStatus.textContent = "Point your camera at the QR code on the other device.";
@@ -1740,10 +1740,10 @@
         { fps: 10, qrbox: { width: 220, height: 220 } },
         async (decodedText) => {
           let code = "";
-          const match = decodedText.match(/[?&]code=(\d{4})/);
+          const match = decodedText.match(/[?&]code=(\d{6})/);
           if (match) {
             code = match[1];
-          } else if (/^\d{4}$/.test(decodedText.trim())) {
+          } else if (/^\d{6}$/.test(decodedText.trim())) {
             code = decodedText.trim();
           }
           if (code) {
@@ -1755,7 +1755,7 @@
         () => {}
       );
     } catch (err) {
-      qrScanStatus.textContent = "Camera access denied or unavailable. Enter the 4-digit code manually.";
+      qrScanStatus.textContent = "Camera access denied or unavailable. Enter the 6-digit code manually.";
     }
   });
 

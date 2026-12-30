@@ -778,7 +778,7 @@ fn main() -> Result<()> {
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
-                ui.set_internet_status("Registering your 4-digit internet code...".into());
+                ui.set_internet_status("Registering your 6-digit internet code...".into());
             }
             handle.host();
             toast("Starting internet host...".into());
@@ -790,8 +790,8 @@ fn main() -> Result<()> {
         let toast = show_toast.clone();
         ui.on_internet_join_clicked(move |raw| {
             let code = raw.trim().to_owned();
-            if code.len() != 4 || !code.bytes().all(|b| b.is_ascii_digit()) {
-                toast("Enter a 4-digit internet code".into());
+            if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+                toast("Enter a 6-digit internet code".into());
                 return;
             }
             if let Some(ui) = weak.upgrade() {
@@ -2135,11 +2135,22 @@ fn main() -> Result<()> {
                             } else {
                                 r.direction.as_str()
                             };
-                            let title = format!("{} file(s) ({dir_label})", r.total_files);
+                            let file_names = st.list_file_names(&r.transfer_id).unwrap_or_default();
+                            let title = if file_names.len() == 1 {
+                                let only = &file_names[0];
+                                let base = only.rsplit('/').next().unwrap_or(only);
+                                format!("{base} ({dir_label})")
+                            } else if let Some(first) = file_names.first() {
+                                let base = first.rsplit('/').next().unwrap_or(first);
+                                format!("{base} +{} more ({dir_label})", file_names.len() - 1)
+                            } else {
+                                format!("{} file(s) ({dir_label})", r.total_files)
+                            };
                             if !query.is_empty() {
+                                let names_blob = file_names.join(" ");
                                 let hay = format!(
-                                    "{} {} {} {} {}",
-                                    title, r.peer_id, r.state, dir_label, when
+                                    "{} {} {} {} {} {}",
+                                    title, r.peer_id, r.state, dir_label, when, names_blob
                                 )
                                 .to_lowercase();
                                 if !hay.contains(&query) {

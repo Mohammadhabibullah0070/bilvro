@@ -603,7 +603,7 @@ export component MainWindow inherits Window {
                                             ? "Connected to " + root.internet-peer + (root.internet-path != "" ? " • " + root.internet-path : "")
                                             : root.internet-hosting
                                                 ? "Hosting code " + root.internet-code + " — waiting for the other device"
-                                                : "Works across networks with a 4-digit code.";
+                                                : "Works across networks with a 6-digit code.";
                                         color: Tokens.text-muted; font-size: Tokens.font-small; wrap: word-wrap;
                                     }
                                 }
@@ -908,7 +908,7 @@ export component MainWindow inherits Window {
                                 padding: 18px; spacing: 12px;
                                 Text { text: "Internet pair (across networks)"; color: Tokens.text-primary; font-size: Tokens.font-heading; font-weight: 700; }
                                 Text {
-                                    text: "No same Wi-Fi needed. Connect with a separate 4-digit internet code across Windows, Android, and the website /send page. Encrypted WebRTC with a free Cloudflare relay fallback.";
+                                    text: "No same Wi-Fi needed. Connect with a separate 6-digit internet code across Windows, Android, and the website /send page. Encrypted WebRTC with a free Cloudflare relay fallback.";
                                     color: Tokens.text-secondary; font-size: Tokens.font-small; wrap: word-wrap;
                                 }
                                 Text { text: root.internet-status; color: Tokens.accent; font-size: Tokens.font-small; wrap: word-wrap; }
@@ -956,7 +956,7 @@ export component MainWindow inherits Window {
                                     Text { text: "Or enter the other device's internet code:"; color: Tokens.text-secondary; font-size: Tokens.font-small; wrap: word-wrap; }
                                     LineEdit {
                                         text <=> root.internet-code-input;
-                                        placeholder-text: "4-digit internet code (e.g. 4829)";
+                                        placeholder-text: "6-digit internet code (e.g. 482910)";
                                     }
                                     HorizontalLayout {
                                         alignment: end;
