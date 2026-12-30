@@ -624,7 +624,7 @@
   color: var(--success);
 }
 
-/* 4-Digit Code Preview Pane */
+/* 6-Digit Code Preview Pane */
 .mock-code-card {
   padding: 22px 18px;
   border-radius: var(--radius-md);

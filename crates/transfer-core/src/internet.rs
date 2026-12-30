@@ -37,7 +37,7 @@ use webrtc::stats::{ICECandidatePairStats, StatsReportType};
 
 use crate::config::{ConflictPolicy, EngineConfig};
 use crate::conflict::{keep_both_path, part_path_for};
-use crate::manifest::{EntryKind, scan_sources};
+use crate::manifest::{EntryKind, ManifestEntry, scan_sources};
 use crate::path_safety::safe_join;
 use crate::progress::{ProgressSnapshot, TransferState};
 use crate::store::TransferStore;
@@ -447,6 +447,23 @@ impl Session {
         let _ = self.event_tx.send(ev);
     }
 
+    fn record_history_file(&self, id: &str, rel_path: &str, size: u64) {
+        let _ = self.store.insert_manifest_page(
+            id,
+            &[ManifestEntry {
+                entry_id: 0,
+                kind: EntryKind::File,
+                rel_path: rel_path
+                    .split('/')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                size_bytes: size,
+                mtime_ns: 0,
+            }],
+        );
+    }
+
     fn next_id(&mut self) -> u64 {
         let g = self.next_conn_gen;
         self.next_conn_gen = self.next_conn_gen.saturating_add(1);
@@ -838,6 +855,7 @@ impl Session {
                 WEBRTC_CHUNK_SIZE as u32,
                 "awaiting_approval",
             );
+            self.record_history_file(&id, &item.rel_path, size);
             let paused = Arc::new(AtomicBool::new(false));
             let cancelled = Arc::new(AtomicBool::new(false));
             self.active_send = Some(ActiveSend {
@@ -1279,6 +1297,12 @@ impl Session {
                 WEBRTC_CHUNK_SIZE as u32,
                 "declined",
             );
+            let hist_name = if offer.rel_path.is_empty() {
+                &offer.name
+            } else {
+                &offer.rel_path
+            };
+            self.record_history_file(&offer.id, hist_name, offer.size);
             self.emit(InternetEvent::IncomingResolved {
                 id: offer.id.clone(),
                 accepted: false,
@@ -1369,6 +1393,7 @@ impl Session {
                 WEBRTC_CHUNK_SIZE as u32,
                 state,
             );
+            self.record_history_file(&offer.id, &key, offer.size);
             let msg = if reason == "Skipped (duplicate)" {
                 format!("Skipped duplicate: {key}")
             } else {
@@ -1428,6 +1453,7 @@ impl Session {
             WEBRTC_CHUNK_SIZE as u32,
             "transferring",
         );
+        self.record_history_file(&offer.id, &key, offer.size);
         let name = final_path
             .file_name()
             .and_then(|n| n.to_str())
