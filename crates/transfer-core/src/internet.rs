@@ -293,6 +293,10 @@ struct ActiveSend {
     title: String,
     peer_name: String,
     source: PathBuf,
+    name: String,
+    rel_path: String,
+    batch_id: String,
+    batch_total: u64,
     size: u64,
     started_at: Instant,
     bytes_sent: u64,
@@ -842,6 +846,10 @@ impl Session {
                 title: item.rel_path.clone(),
                 peer_name: peer_name.clone(),
                 source: item.source.clone(),
+                name: item.name.clone(),
+                rel_path: item.rel_path.clone(),
+                batch_id: item.batch_id.clone(),
+                batch_total: item.batch_total,
                 size,
                 started_at: Instant::now(),
                 bytes_sent: 0,
@@ -952,6 +960,24 @@ impl Session {
         if is_send {
             match action {
                 InternetAction::Pause => {
+                    if !self.send_queue.is_empty() {
+                        let deferred = self.active_send.as_ref().map(|send| PendingSend {
+                            source: send.source.clone(),
+                            name: send.name.clone(),
+                            rel_path: send.rel_path.clone(),
+                            batch_id: send.batch_id.clone(),
+                            batch_total: send.batch_total,
+                        });
+                        if let Some(item) = deferred {
+                            self.send_queue.push_back(item);
+                            let _ = self.send_control(json!({"type": "cancel", "id": id})).await;
+                            self.cancel_active_send(&id, false).await;
+                            self.emit(InternetEvent::Notice(
+                                "Deferred file to end of queue — continuing others".into(),
+                            ));
+                            return;
+                        }
+                    }
                     let Some(send) = self.active_send.as_ref() else {
                         return;
                     };
