@@ -1925,7 +1925,7 @@ fn main() -> Result<()> {
     {
         let toast = show_toast.clone();
         ui.on_scan_qr_clicked(move || {
-            toast("Use the camera scanner on Android, or enter the 4-digit code below.".into());
+            toast("Use the camera scanner on Android, or enter the 6-digit code below.".into());
         });
     }
     {
@@ -1942,9 +1942,9 @@ fn main() -> Result<()> {
             let addr_input = ui.get_pair_target_addr().to_string();
 
             let (addrs, expected_fp, tok, peer_label): (Vec<SocketAddr>, Option<[u8; 32]>, PairingToken, String) =
-                if raw_trim.len() == 4 && raw_trim.bytes().all(|b| b.is_ascii_digit()) {
+                if raw_trim.len() == 6 && raw_trim.bytes().all(|b| b.is_ascii_digit()) {
                     let Ok(tok) = PairingToken::from_pin(raw_trim) else {
-                        toast("Code must be exactly 4 digits".into());
+                        toast("Code must be exactly 6 digits".into());
                         return;
                     };
                     if let Ok(parsed_addr) = addr_input.trim().parse::<SocketAddr>() {
@@ -1960,7 +1960,7 @@ fn main() -> Result<()> {
                     let offer = match QrPairingOffer::parse_qr_payload(raw_trim) {
                         Ok(o) => o,
                         Err(err) => {
-                            toast(format!("Enter a 4-digit code or scan QR: {err}"));
+                            toast(format!("Enter a 6-digit code or scan QR: {err}"));
                             return;
                         }
                     };

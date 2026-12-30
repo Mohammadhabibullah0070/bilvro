@@ -63,8 +63,23 @@ class MainActivity : NativeActivity() {
         super.onCreate(savedInstanceState)
         requestLanPermissions()
         ensureNotifyChannel()
+        cleanupStaleOutbox()
         maybePromptAllFilesAccess()
         handleShareIntent(intent)
+    }
+
+    private fun cleanupStaleOutbox() {
+        Thread {
+            try {
+                val outbox = File(cacheDir, "outbox")
+                if (outbox.exists()) {
+                    outbox.deleteRecursively()
+                    Log.d("Bilvro", "Cleaned stale outbox temp dir on startup")
+                }
+            } catch (e: Exception) {
+                Log.d("Bilvro", "cleanupStaleOutbox failed: ${e.message}")
+            }
+        }.start()
     }
 
     private fun hasAllFilesAccess(): Boolean {
@@ -102,10 +117,12 @@ class MainActivity : NativeActivity() {
                 data = Uri.parse("package:$packageName")
             }
             startActivity(intent)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.d("Bilvro", "ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION failed: ${e.message}")
             try {
                 startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            } catch (_: Exception) {
+            } catch (e2: Exception) {
+                Log.d("Bilvro", "ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION failed: ${e2.message}")
             }
         }
     }

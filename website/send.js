@@ -173,7 +173,9 @@
   let selectedQueue = []; // File[]
   let seenNames = new Set(); // tracks duplicates within session when no directory handle
   let pendingOffer = null;
+  let pendingOffers = [];
   let acceptedBatchId = null;
+  let batchConflictChoice = null; // remembered "replace" | "keep" for Ask policy within a batch
   let activeSend = null; // { id, paused, cancelled, deferred, row, wakePause }
   let activeBatch = []; // pending queued/paused items during a multi-file send
   let activeBatchRunning = false;
@@ -621,8 +623,14 @@
     if (conflictPolicy === "replace") return { action: "save", name: safeName, key };
     if (conflictPolicy === "skip") return { action: "skip", name: safeName, key };
     if (conflictPolicy === "ask") {
-      const ok = window.confirm(`"${key}" already exists. Click OK to replace it, or Cancel to keep both.`);
-      if (ok) return { action: "save", name: safeName, key };
+      if (batchConflictChoice === "replace") return { action: "save", name: safeName, key };
+      if (batchConflictChoice !== "keep") {
+        const ok = window.confirm(
+          `"${key}" already exists.\nClick OK to replace (applies to this batch), or Cancel to keep both.`
+        );
+        batchConflictChoice = ok ? "replace" : "keep";
+        if (ok) return { action: "save", name: safeName, key };
+      }
     }
     // Keep Both
     let candidate = keepBothName(safeName, (n) => seenNames.has(segs.length ? `${segs.join("/")}/${n}` : n));
@@ -933,6 +941,10 @@
           acceptOfferObject(data);
           return;
         }
+        if (pendingOffer) {
+          pendingOffers.push(data);
+          return;
+        }
         pendingOffer = data;
         const batchSuffix = data.batchTotal > 1 ? ` (batch of ${data.batchTotal} files)` : "";
         incomingTitle.textContent = `Incoming: ${data.name}${batchSuffix}`;
@@ -1035,6 +1047,10 @@
         activeSend = null;
       }
       activeRecv = null;
+      pendingOffer = null;
+      pendingOffers = [];
+      acceptedBatchId = null;
+      batchConflictChoice = null;
       incomingCard.hidden = true;
       transferPanel.hidden = true;
       connectGrid.hidden = false;
@@ -1317,6 +1333,9 @@
   // Accept / Decline incoming with Conflict Policy handling
   const acceptOfferObject = async (offer) => {
     if (!offer || !activeConn) return;
+    if (offer.batchId && acceptedBatchId !== offer.batchId) {
+      batchConflictChoice = null;
+    }
     if (offer.batchId) acceptedBatchId = offer.batchId;
 
     const relPath = offer.relPath || offer.name;
@@ -1408,12 +1427,30 @@
     sendCtrl(activeConn, { type: "accept", id: offer.id });
   };
 
+  const showNextPendingOffer = () => {
+    while (pendingOffers.length > 0) {
+      const next = pendingOffers.shift();
+      if (next.batchId && acceptedBatchId === next.batchId) {
+        acceptOfferObject(next);
+        continue;
+      }
+      pendingOffer = next;
+      const batchSuffix = next.batchTotal > 1 ? ` (batch of ${next.batchTotal} files)` : "";
+      incomingTitle.textContent = `Incoming: ${next.name}${batchSuffix}`;
+      incomingMeta.textContent = `From ${peerName} • ${fmtBytes(next.size)}`;
+      incomingCard.hidden = false;
+      switchTab("pair");
+      return;
+    }
+  };
+
   acceptBtn.addEventListener("click", () => {
     if (!pendingOffer || !activeConn) return;
     const offer = pendingOffer;
     pendingOffer = null;
     incomingCard.hidden = true;
     acceptOfferObject(offer);
+    showNextPendingOffer();
   });
 
   declineBtn.addEventListener("click", () => {
@@ -1422,9 +1459,11 @@
     pendingOffer = null;
     incomingCard.hidden = true;
     acceptedBatchId = null;
+    batchConflictChoice = null;
     sendCtrl(activeConn, { type: "decline", id: offer.id, reason: "Declined" });
     addHistory({ name: offer.name, size: offer.size, direction: "Received", peer: peerName, state: "Declined" });
     showToast("Declined file");
+    showNextPendingOffer();
   });
 
   // PeerJS startup

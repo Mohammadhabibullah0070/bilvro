@@ -128,7 +128,7 @@ export component MainWindow inherits Window {
     callback cycle-visibility();
     callback dismiss-toast();
     callback internet-host-clicked();
-    callback internet-join-clicked(string /* 4-digit code */);
+    callback internet-join-clicked(string /* 6-digit code */);
     callback internet-stop-clicked();
     callback internet-copy-code-clicked();
     callback send-internet-clicked();
@@ -806,7 +806,7 @@ export component MainWindow inherits Window {
                                     StatusBadge { icon: "shield"; label: "10 min"; tone: "accent"; }
                                 }
                                 Text {
-                                    text: "Share this 4-digit code or scan the QR below. Valid for 10 minutes.";
+                                    text: "Share this 6-digit code or scan the QR below. Valid for 10 minutes.";
                                     color: Tokens.text-secondary; font-size: Tokens.font-small; wrap: word-wrap;
                                 }
                                 Rectangle {
@@ -826,7 +826,7 @@ export component MainWindow inherits Window {
                                         spacing: 4px;
                                         alignment: center;
                                         Text {
-                                            text: root.pair-pin-display == "----" ? "TAP GENERATE BELOW" : "4-DIGIT CODE • TAP TO COPY";
+                                            text: root.pair-pin-display == "----" || root.pair-pin-display == "------" ? "TAP GENERATE BELOW" : "6-DIGIT CODE • TAP TO COPY";
                                             color: Tokens.text-secondary;
                                             font-size: 10px;
                                             font-weight: 700;
@@ -881,8 +881,8 @@ export component MainWindow inherits Window {
                                 }
                                 Text {
                                     text: root.is-compact
-                                        ? "Or enter the other device's IP:port and 4-digit code:"
-                                        : "Enter the other device's IP:port and 4-digit code (or paste a bilvro:// link):";
+                                        ? "Or enter the other device's IP:port and 6-digit code:"
+                                        : "Enter the other device's IP:port and 6-digit code (or paste a bilvro:// link):";
                                     color: Tokens.text-secondary; font-size: Tokens.font-small; wrap: word-wrap;
                                 }
                                 LineEdit {
@@ -891,7 +891,7 @@ export component MainWindow inherits Window {
                                 }
                                 LineEdit {
                                     text <=> root.pair-invite-input;
-                                    placeholder-text: "4-digit code (e.g. 4829)";
+                                    placeholder-text: "6-digit code (e.g. 482910)";
                                 }
                                 HorizontalLayout {
                                     alignment: end;

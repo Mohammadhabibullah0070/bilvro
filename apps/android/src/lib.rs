@@ -835,6 +835,8 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
 
     let selected_paths: Arc<Mutex<Vec<PathBuf>>> = Arc::new(Mutex::new(Vec::new()));
+    let retry_map: Arc<Mutex<HashMap<String, (Vec<PathBuf>, SocketAddr, Option<[u8; 32]>, String, ConflictPolicy)>>> =
+        Arc::new(Mutex::new(HashMap::new()));
     ui.set_show_battery_opt(true);
     if let Some(last) = load_last_peer(&data_dir)
         && !last.addr.trim().is_empty()
@@ -937,7 +939,7 @@ fn android_main(app: slint::android::AndroidApp) {
             }
             InternetEvent::Joining { pin } => {
                 ui.set_internet_hosting(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
@@ -1090,7 +1092,7 @@ fn android_main(app: slint::android::AndroidApp) {
                     );
                 } else {
                     ui.set_internet_hosting(false);
-                    ui.set_internet_code("----".into());
+                    ui.set_internet_code("------".into());
                     if let Ok(mut g) = svc_guard.lock() {
                         let _ = g.take();
                     }
@@ -1108,7 +1110,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 }
                 ui.set_internet_hosting(false);
                 ui.set_internet_connected(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
                 ui.set_internet_status("Not connected".into());
@@ -1138,7 +1140,7 @@ fn android_main(app: slint::android::AndroidApp) {
         ui.on_internet_host_clicked(move || {
             if let Some(ui) = weak.upgrade() {
                 ui.set_internet_hosting(true);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
@@ -1160,7 +1162,7 @@ fn android_main(app: slint::android::AndroidApp) {
             }
             if let Some(ui) = weak.upgrade() {
                 ui.set_internet_hosting(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
@@ -1186,7 +1188,7 @@ fn android_main(app: slint::android::AndroidApp) {
             if let Some(ui) = weak.upgrade() {
                 ui.set_internet_hosting(false);
                 ui.set_internet_connected(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
                 ui.set_internet_status("Not connected".into());
@@ -1536,7 +1538,9 @@ fn android_main(app: slint::android::AndroidApp) {
                             if let Ok(mut slot) = approval_conn.lock() {
                                 *slot = Some(atx);
                             }
-                            let low_space_warn = jni_bridge::get_available_disk_bytes(&dest_conn.to_string_lossy())
+                            let disk_check_dir = jni_bridge::get_saved_dest_direct_path()
+                                .unwrap_or_else(|| dest_conn.clone());
+                            let low_space_warn = jni_bridge::get_available_disk_bytes(&disk_check_dir.to_string_lossy())
                                 .filter(|free| *free < total_bytes)
                                 .map(|free| {
                                     format!(
@@ -1844,6 +1848,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let weak = ui.as_weak();
         let sel = Arc::clone(&selected_paths);
         let ctrls = Arc::clone(&controls_map);
+        let rmap = Arc::clone(&retry_map);
         let rt_send = Arc::clone(&rt);
         let svc_counter = Arc::clone(&active_transfers);
         let toast = show_toast.clone();
@@ -1921,6 +1926,12 @@ fn android_main(app: slint::android::AndroidApp) {
             let control = TransferControl::new();
             if let Ok(mut map) = ctrls.lock() {
                 map.insert(tx_id.clone(), control.clone());
+            }
+            if let Ok(mut map) = rmap.lock() {
+                map.insert(
+                    tx_id.clone(),
+                    (sources.clone(), addr, expected_fp, peer_label.clone(), conflict),
+                );
             }
             ui.set_active_screen(4);
             if has_saf {
@@ -2272,7 +2283,10 @@ fn android_main(app: slint::android::AndroidApp) {
             let offering = net_offer.lock().ok().and_then(|g| g.clone());
             if let Some(id) = offering {
                 let policy = conflict_from_index(conflict.load(Ordering::SeqCst));
-                let dest = if custom.load(Ordering::SeqCst) != 0 {
+                let dest = if let Some(direct) = jni_bridge::get_saved_dest_direct_path() {
+                    let _ = std::fs::create_dir_all(&direct);
+                    direct
+                } else if custom.load(Ordering::SeqCst) != 0 {
                     stage_root.join(format!("stage_{id}"))
                 } else {
                     recv.clone()
@@ -2380,9 +2394,9 @@ fn android_main(app: slint::android::AndroidApp) {
             let addr_input = ui.get_pair_target_addr().to_string();
 
             let (addrs, expected_fp, tok, peer_label): (Vec<SocketAddr>, Option<[u8; 32]>, PairingToken, String) =
-                if raw_trim.len() == 4 && raw_trim.bytes().all(|b| b.is_ascii_digit()) {
+                if raw_trim.len() == 6 && raw_trim.bytes().all(|b| b.is_ascii_digit()) {
                     let Ok(tok) = PairingToken::from_pin(raw_trim) else {
-                        toast("Code must be exactly 4 digits".into());
+                        toast("Code must be exactly 6 digits".into());
                         return;
                     };
                     if let Ok(parsed_addr) = addr_input.trim().parse::<SocketAddr>() {
@@ -2398,7 +2412,7 @@ fn android_main(app: slint::android::AndroidApp) {
                     let offer = match QrPairingOffer::parse_qr_payload(raw_trim) {
                         Ok(o) => o,
                         Err(err) => {
-                            toast(format!("Enter a 4-digit code or scan QR: {err}"));
+                            toast(format!("Enter a 6-digit code or scan QR: {err}"));
                             return;
                         }
                     };
@@ -2794,7 +2808,10 @@ fn android_main(app: slint::android::AndroidApp) {
             conflict.store(idx, Ordering::SeqCst);
             // Non-custom destinations use the internal receive dir directly.
             // Custom SAF destinations get a fresh per-file stage at accept.
-            let dest = if custom.load(Ordering::SeqCst) != 0 {
+            let dest = if let Some(direct) = jni_bridge::get_saved_dest_direct_path() {
+                let _ = std::fs::create_dir_all(&direct);
+                direct
+            } else if custom.load(Ordering::SeqCst) != 0 {
                 stage_root.clone()
             } else {
                 recv.clone()
@@ -2888,9 +2905,98 @@ fn android_main(app: slint::android::AndroidApp) {
         });
     }
     {
+        let weak = ui.as_weak();
+        let rmap = Arc::clone(&retry_map);
+        let ctrls = Arc::clone(&controls_map);
+        let rt_retry = Arc::clone(&rt);
+        let svc_retry = Arc::clone(&active_transfers);
         let toast = show_toast.clone();
-        ui.on_retry_transfer(move |_id| {
-            toast("Re-select files to retry on Android".into());
+        ui.on_retry_transfer(move |id| {
+            let entry = rmap.lock().ok().and_then(|m| m.get(id.as_str()).cloned());
+            let Some((sources, addr, expected_fp, peer_label, conflict)) = entry else {
+                toast("Re-select files to retry this transfer".into());
+                return;
+            };
+            let new_id = new_tx_id();
+            let title = if sources.len() == 1 {
+                display_name_for_source(&sources[0])
+            } else {
+                format!("{} items", sources.len())
+            };
+            let control = TransferControl::new();
+            if let Ok(mut map) = ctrls.lock() {
+                map.insert(new_id.clone(), control.clone());
+            }
+            if let Ok(mut map) = rmap.lock() {
+                map.insert(
+                    new_id.clone(),
+                    (sources.clone(), addr, expected_fp, peer_label.clone(), conflict),
+                );
+            }
+            toast(format!("Retrying {title}…"));
+            let weak_tx = weak.clone();
+            let svc_send = Arc::clone(&svc_retry);
+            let has_saf = sources.iter().any(|p| parse_saf_ref(p).is_some());
+            rt_retry.spawn(async move {
+                let _svc_guard = ServiceGuard::acquire(svc_send);
+                let sources = if has_saf {
+                    match tokio::task::spawn_blocking(move || stage_sources_blocking(&sources)).await {
+                        Ok(s) if !s.is_empty() => s,
+                        _ => {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = weak_tx.upgrade() {
+                                    ui.set_toast_text("Could not prepare files for retry".into());
+                                }
+                            });
+                            return;
+                        }
+                    }
+                } else {
+                    sources
+                };
+                let Ok(ep) = bind_client(expected_fp) else {
+                    return;
+                };
+                let Ok(connecting) = ep.connect(addr, "bilvro") else {
+                    return;
+                };
+                let conn = match connecting.await {
+                    Ok(c) => c,
+                    Err(err) => {
+                        let msg = format!("Retry connect failed: {err}");
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(ui) = weak_tx.upgrade() {
+                                ui.set_toast_text(msg.into());
+                            }
+                        });
+                        return;
+                    }
+                };
+                let (ptx, mut prx) = mpsc::channel::<ProgressSnapshot>(16);
+                let weak_p = weak_tx.clone();
+                let title_p = title.clone();
+                let peer_p = peer_label.clone();
+                let ctrl_p = control.clone();
+                tokio::spawn(async move {
+                    while let Some(snap) = prx.recv().await {
+                        let w = weak_p.clone();
+                        let t = title_p.clone();
+                        let p = peer_p.clone();
+                        let c = ctrl_p.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(ui) = w.upgrade() {
+                                update_transfer_model(&ui, &snap, &t, &p, c.is_paused());
+                            }
+                        });
+                    }
+                });
+                let cfg = EngineConfig {
+                    conflict_policy: conflict,
+                    ..EngineConfig::default()
+                };
+                let _ = send_batch_quic(&conn, &new_id, &sources, "android", &cfg, &control, Some(ptx)).await;
+                conn.close(0u32.into(), b"done");
+            });
         });
     }
     {

@@ -283,6 +283,8 @@ struct PendingSend {
     source: PathBuf,
     name: String,
     rel_path: String,
+    batch_id: String,
+    batch_total: u64,
 }
 
 struct ActiveSend {
@@ -370,6 +372,7 @@ struct Session {
     send_queue: VecDeque<PendingSend>,
     active_send: Option<ActiveSend>,
     pending_offer: Option<PendingOffer>,
+    pending_offers: VecDeque<PendingOffer>,
     accepted_batch_id: Option<String>,
     active_recv: Option<ActiveRecv>,
     seen_names: HashSet<String>,
@@ -429,6 +432,7 @@ impl Session {
             send_queue: VecDeque::new(),
             active_send: None,
             pending_offer: None,
+            pending_offers: VecDeque::new(),
             accepted_batch_id: None,
             active_recv: None,
             seen_names: HashSet::new(),
@@ -754,6 +758,8 @@ impl Session {
                     source: local.abs_path,
                     name,
                     rel_path: local.entry.rel_path.join("/"),
+                    batch_id: String::new(),
+                    batch_total: 0,
                 });
             }
             Ok(())
@@ -770,7 +776,11 @@ impl Session {
             ));
             return;
         }
-        for f in files {
+        let batch_id = generate_transfer_id();
+        let batch_total = files.len() as u64;
+        for mut f in files {
+            f.batch_id = batch_id.clone();
+            f.batch_total = batch_total;
             self.send_queue.push_back(f);
         }
         if self.active_send.is_none() {
@@ -860,6 +870,8 @@ impl Session {
                     "relPath": item.rel_path,
                     "size": size,
                     "mime": "application/octet-stream",
+                    "batchId": item.batch_id,
+                    "batchTotal": item.batch_total,
                 }))
                 .await;
             if !sent {
@@ -1893,18 +1905,33 @@ impl Session {
                     .as_ref()
                     .map(|c| display_peer_name(&c.peer_name, &c.remote_peer_id))
                     .unwrap_or_else(|| "Unknown peer".into());
-                self.pending_offer = Some(PendingOffer {
+                if batch_id.is_some() && self.accepted_batch_id == batch_id {
+                    let offer = PendingOffer {
+                        id: id.to_owned(),
+                        name: name.clone(),
+                        rel_path: rel_path.clone(),
+                        size,
+                        batch_id: batch_id.clone(),
+                    };
+                    let prev = self.pending_offer.replace(offer);
+                    self.respond_offer(id.to_owned(), true).await;
+                    if prev.is_some() && self.pending_offer.is_none() {
+                        self.pending_offer = prev;
+                    }
+                    return;
+                }
+                let offer = PendingOffer {
                     id: id.to_owned(),
                     name: name.clone(),
                     rel_path: rel_path.clone(),
                     size,
                     batch_id: batch_id.clone(),
-                });
-                // Auto-accept subsequent files belonging to a folder/batch the user already approved.
-                if batch_id.is_some() && self.accepted_batch_id == batch_id {
-                    self.respond_offer(id.to_owned(), true).await;
+                };
+                if self.pending_offer.is_some() {
+                    self.pending_offers.push_back(offer);
                     return;
                 }
+                self.pending_offer = Some(offer);
                 let display_name = if batch_total > 1 {
                     format!("{name} (batch of {batch_total} files)")
                 } else {
@@ -2439,6 +2466,8 @@ impl Session {
             self.emit(InternetEvent::HistoryChanged);
         }
         self.send_queue.clear();
+        self.pending_offers.clear();
+        self.accepted_batch_id = None;
         if let Some(recv) = self.active_recv.take() {
             drop(recv.part_file);
             let _ = fs::remove_file(&recv.part_path).await;

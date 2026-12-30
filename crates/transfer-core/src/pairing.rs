@@ -9,15 +9,15 @@ use zeroize::Zeroize;
 use crate::identity::{parse_fingerprint_hex, to_hex};
 use crate::{CoreError, Result};
 
-/// Default lifetime of a QR / 4-digit code pairing session (10 minutes = 600 seconds).
+/// Default lifetime of a QR / 6-digit code pairing session (10 minutes = 600 seconds).
 pub const DEFAULT_PAIR_TTL_SECS: u64 = 600;
 
-/// Generate a cryptographically random 4-digit pairing code (e.g. `"4829"`).
+/// Generate a cryptographically random 6-digit pairing code (e.g. `"482910"`).
 pub fn generate_pin_4() -> Result<String> {
     let mut raw = [0u8; 4];
     getrandom::fill(&mut raw).map_err(|e| CoreError::Tls(format!("CSPRNG failed: {e}")))?;
-    let val = u32::from_le_bytes(raw) % 10_000;
-    Ok(format!("{val:04}"))
+    let val = u32::from_le_bytes(raw) % 1_000_000;
+    Ok(format!("{val:06}"))
 }
 
 /// Single-use high-entropy pairing token (128 bits), redacted in logs and zeroized on drop.
@@ -42,11 +42,11 @@ impl PairingToken {
         Ok(Self { bytes })
     }
 
-    /// Derive a 128-bit pairing token deterministically from a 4-digit PIN via BLAKE3.
+    /// Derive a 128-bit pairing token deterministically from a 6-digit PIN via BLAKE3.
     pub fn from_pin(pin: &str) -> Result<Self> {
         let trimmed = pin.trim();
-        if trimmed.len() != 4 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
-            return Err(CoreError::Protocol("pairing code must be exactly 4 digits".into()));
+        if trimmed.len() != 6 || !trimmed.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(CoreError::Protocol("pairing code must be exactly 6 digits".into()));
         }
         let derived = blake3::derive_key("bilvro-pair-pin-v1", trimmed.as_bytes());
         let mut bytes = [0u8; 16];
@@ -129,7 +129,7 @@ impl QrPairingOffer {
         Ok((offer, token))
     }
 
-    /// Create a pairing offer backed by a simple 4-digit PIN (default 10-min TTL).
+    /// Create a pairing offer backed by a simple 6-digit PIN (default 10-min TTL).
     pub fn create_with_pin(
         device_name: &str,
         fingerprint: &[u8; 32],
