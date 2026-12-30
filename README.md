@@ -18,7 +18,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 
 | Windows (64-bit) | Android (arm64) | No Install Needed |
 | :---: | :---: | :---: |
-| [**Download ZIP (19.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.8 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
+| [**Download ZIP (19.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.4 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
 
 [Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
 
@@ -74,7 +74,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 3. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** (this release isn't code-signed yet).
 
 ### Android (`Bilvro-android-arm64.apk`)
-1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)** (37.8 MB).
+1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)** (37.4 MB).
 2. Tap the downloaded APK to install. If prompted, enable **Allow from this source**.
 3. Open **Bilvro** and allow the Wi-Fi / notification permissions. To pick where received files go, open **More → Save to → Change**.
 

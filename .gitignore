@@ -10,6 +10,9 @@ apps/android/android/app/src/main/jniLibs/
 *.db-wal
 *.db-shm
 .wrangler/
+keystore.properties
+*.jks
+*.keystore
 .DS_Store
 Thumbs.db
 DECISIONS.md
