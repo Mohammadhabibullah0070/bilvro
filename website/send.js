@@ -173,6 +173,7 @@
   let selectedQueue = []; // File[]
   let seenNames = new Set(); // tracks duplicates within session when no directory handle
   let pendingOffer = null;
+  let acceptedBatchId = null;
   let activeSend = null; // { id, paused, cancelled, deferred, row, wakePause }
   let activeBatch = []; // pending queued/paused items during a multi-file send
   let activeBatchRunning = false;
@@ -928,13 +929,18 @@
         connectedTitle.textContent = `Connected to ${peerName}`;
         addTrusted(peerName);
       } else if (data.type === "offer") {
+        if (data.batchId && acceptedBatchId === data.batchId) {
+          acceptOfferObject(data);
+          return;
+        }
         pendingOffer = data;
-        incomingTitle.textContent = `Incoming: ${data.name}`;
+        const batchSuffix = data.batchTotal > 1 ? ` (batch of ${data.batchTotal} files)` : "";
+        incomingTitle.textContent = `Incoming: ${data.name}${batchSuffix}`;
         incomingMeta.textContent = `From ${peerName} • ${fmtBytes(data.size)}`;
         incomingCard.hidden = false;
         switchTab("pair");
-        maybeNotify("Incoming file", `${peerName} wants to send ${data.name}`);
-        showToast(`Incoming file: ${data.name}`);
+        maybeNotify("Incoming file", `${peerName} wants to send ${data.name}${batchSuffix}`);
+        showToast(`Incoming: ${data.name}${batchSuffix}`);
       } else if (data.type === "accept" && data.id === currentSendId) {
         if (resolveAccept) resolveAccept({ accepted: true });
       } else if (data.type === "decline" && data.id === currentSendId) {
@@ -1164,6 +1170,8 @@
           relPath: displayName,
           size: file.size,
           mime: file.type || "application/octet-stream",
+          batchId: item.batchId || undefined,
+          batchTotal: item.batchTotal || undefined,
         });
 
         const resp = await new Promise((resolve) => {
@@ -1285,11 +1293,15 @@
       return;
     }
     switchTab("transfers");
+    const batchId = `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+    const batchTotal = files.length;
     const newItems = files.map((file) => ({
       id: `${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
       file,
       name: file.webkitRelativePath || file.name,
       size: file.size,
+      batchId,
+      batchTotal,
       paused: false,
       cancelled: false,
       queuedRow: null,
@@ -1303,11 +1315,9 @@
   };
 
   // Accept / Decline incoming with Conflict Policy handling
-  acceptBtn.addEventListener("click", async () => {
-    if (!pendingOffer || !activeConn) return;
-    const offer = pendingOffer;
-    pendingOffer = null;
-    incomingCard.hidden = true;
+  const acceptOfferObject = async (offer) => {
+    if (!offer || !activeConn) return;
+    if (offer.batchId) acceptedBatchId = offer.batchId;
 
     const relPath = offer.relPath || offer.name;
     const segs = sanitizeRelSegments(relPath);
@@ -1396,6 +1406,14 @@
     };
     switchTab("transfers");
     sendCtrl(activeConn, { type: "accept", id: offer.id });
+  };
+
+  acceptBtn.addEventListener("click", () => {
+    if (!pendingOffer || !activeConn) return;
+    const offer = pendingOffer;
+    pendingOffer = null;
+    incomingCard.hidden = true;
+    acceptOfferObject(offer);
   });
 
   declineBtn.addEventListener("click", () => {
@@ -1403,6 +1421,7 @@
     const offer = pendingOffer;
     pendingOffer = null;
     incomingCard.hidden = true;
+    acceptedBatchId = null;
     sendCtrl(activeConn, { type: "decline", id: offer.id, reason: "Declined" });
     addHistory({ name: offer.name, size: offer.size, direction: "Received", peer: peerName, state: "Declined" });
     showToast("Declined file");

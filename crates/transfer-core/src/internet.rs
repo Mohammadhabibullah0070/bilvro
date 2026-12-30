@@ -304,6 +304,7 @@ struct PendingOffer {
     name: String,
     rel_path: String,
     size: u64,
+    batch_id: Option<String>,
 }
 
 struct ActiveRecv {
@@ -369,6 +370,7 @@ struct Session {
     send_queue: VecDeque<PendingSend>,
     active_send: Option<ActiveSend>,
     pending_offer: Option<PendingOffer>,
+    accepted_batch_id: Option<String>,
     active_recv: Option<ActiveRecv>,
     seen_names: HashSet<String>,
 }
@@ -427,6 +429,7 @@ impl Session {
             send_queue: VecDeque::new(),
             active_send: None,
             pending_offer: None,
+            accepted_batch_id: None,
             active_recv: None,
             seen_names: HashSet::new(),
         }
@@ -1176,6 +1179,9 @@ impl Session {
             .map(|c| display_peer_name(&c.peer_name, &c.remote_peer_id))
             .unwrap_or_else(|| "Unknown peer".into());
         if !accept {
+            if self.accepted_batch_id == offer.batch_id {
+                self.accepted_batch_id = None;
+            }
             let _ = self
                 .send_control(json!({"type": "decline", "id": id, "reason": "Declined"}))
                 .await;
@@ -1207,6 +1213,9 @@ impl Session {
                 message: "Another incoming transfer is already active".into(),
             });
             return;
+        }
+        if let Some(bid) = offer.batch_id.clone() {
+            self.accepted_batch_id = Some(bid);
         }
         let mut segs = sanitize_rel_segments(if offer.rel_path.is_empty() {
             &offer.name
@@ -1873,6 +1882,12 @@ impl Session {
                     .and_then(|v| v.as_str())
                     .unwrap_or("application/octet-stream")
                     .to_owned();
+                let batch_id = value
+                    .get("batchId")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned);
+                let batch_total = value.get("batchTotal").and_then(|v| v.as_u64()).unwrap_or(1);
                 let peer_name = self
                     .conn
                     .as_ref()
@@ -1883,10 +1898,21 @@ impl Session {
                     name: name.clone(),
                     rel_path: rel_path.clone(),
                     size,
+                    batch_id: batch_id.clone(),
                 });
+                // Auto-accept subsequent files belonging to a folder/batch the user already approved.
+                if batch_id.is_some() && self.accepted_batch_id == batch_id {
+                    self.respond_offer(id.to_owned(), true).await;
+                    return;
+                }
+                let display_name = if batch_total > 1 {
+                    format!("{name} (batch of {batch_total} files)")
+                } else {
+                    name
+                };
                 self.emit(InternetEvent::IncomingOffer {
                     id: id.to_owned(),
-                    name,
+                    name: display_name,
                     rel_path,
                     size,
                     mime,
