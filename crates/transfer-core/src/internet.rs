@@ -1185,6 +1185,43 @@ impl Session {
             self.pending_offer = Some(offer);
             return;
         }
+        self.process_offer(offer, accept).await;
+        self.drain_next_pending_offer().await;
+    }
+
+    async fn drain_next_pending_offer(&mut self) {
+        while self.pending_offer.is_none() {
+            let Some(next) = self.pending_offers.pop_front() else {
+                return;
+            };
+            if next.batch_id.is_some() && self.accepted_batch_id == next.batch_id {
+                self.process_offer(next, true).await;
+                continue;
+            }
+            let peer_name = self
+                .conn
+                .as_ref()
+                .map(|c| display_peer_name(&c.peer_name, &c.remote_peer_id))
+                .unwrap_or_else(|| "Unknown peer".into());
+            let id = next.id.clone();
+            let name = next.name.clone();
+            let rel_path = next.rel_path.clone();
+            let size = next.size;
+            self.pending_offer = Some(next);
+            self.emit(InternetEvent::IncomingOffer {
+                id,
+                name,
+                rel_path,
+                size,
+                mime: "application/octet-stream".into(),
+                peer_name,
+            });
+            return;
+        }
+    }
+
+    async fn process_offer(&mut self, offer: PendingOffer, accept: bool) {
+        let id = offer.id.clone();
         let peer_name = self
             .conn
             .as_ref()
@@ -1905,6 +1942,7 @@ impl Session {
                     .as_ref()
                     .map(|c| display_peer_name(&c.peer_name, &c.remote_peer_id))
                     .unwrap_or_else(|| "Unknown peer".into());
+                // Auto-accept subsequent files belonging to a folder/batch the user already approved.
                 if batch_id.is_some() && self.accepted_batch_id == batch_id {
                     let offer = PendingOffer {
                         id: id.to_owned(),
@@ -1913,11 +1951,7 @@ impl Session {
                         size,
                         batch_id: batch_id.clone(),
                     };
-                    let prev = self.pending_offer.replace(offer);
-                    self.respond_offer(id.to_owned(), true).await;
-                    if prev.is_some() && self.pending_offer.is_none() {
-                        self.pending_offer = prev;
-                    }
+                    self.process_offer(offer, true).await;
                     return;
                 }
                 let offer = PendingOffer {

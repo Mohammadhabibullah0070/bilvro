@@ -604,7 +604,7 @@ fn main() -> Result<()> {
             }
             InternetEvent::Joining { pin } => {
                 ui.set_internet_hosting(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
@@ -731,7 +731,7 @@ fn main() -> Result<()> {
                     );
                 } else {
                     ui.set_internet_hosting(false);
-                    ui.set_internet_code("----".into());
+                    ui.set_internet_code("------".into());
                     if was_connected {
                         ui.set_internet_status(format!("Disconnected: {reason}").into());
                         toast(format!("Internet disconnected: {reason}"));
@@ -746,7 +746,7 @@ fn main() -> Result<()> {
                 }
                 ui.set_internet_hosting(false);
                 ui.set_internet_connected(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
                 ui.set_internet_status("Not connected".into());
@@ -774,7 +774,7 @@ fn main() -> Result<()> {
         ui.on_internet_host_clicked(move || {
             if let Some(ui) = weak.upgrade() {
                 ui.set_internet_hosting(true);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
@@ -796,7 +796,7 @@ fn main() -> Result<()> {
             }
             if let Some(ui) = weak.upgrade() {
                 ui.set_internet_hosting(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_connected(false);
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
@@ -822,7 +822,7 @@ fn main() -> Result<()> {
             if let Some(ui) = weak.upgrade() {
                 ui.set_internet_hosting(false);
                 ui.set_internet_connected(false);
-                ui.set_internet_code("----".into());
+                ui.set_internet_code("------".into());
                 ui.set_internet_peer("".into());
                 ui.set_internet_path("".into());
                 ui.set_internet_status("Not connected".into());
@@ -836,7 +836,7 @@ fn main() -> Result<()> {
         ui.on_internet_copy_code_clicked(move || {
             let Some(ui) = weak.upgrade() else { return };
             let pin = ui.get_internet_code().to_string();
-            if pin.trim().is_empty() || pin == "----" {
+            if pin.trim().is_empty() || pin == "----" || pin == "------" {
                 toast("Host an internet code first".into());
                 return;
             }
@@ -1863,7 +1863,7 @@ fn main() -> Result<()> {
         });
     }
 
-    // Real QR pairing offer (10-min TTL, simple 4-digit code + compact bilvro://pair URI bitmap)
+    // Real QR pairing offer (10-min TTL, simple 6-digit code + compact bilvro://pair URI bitmap)
     {
         let weak = ui.as_weak();
         let id = identity.clone();
@@ -1911,7 +1911,7 @@ fn main() -> Result<()> {
         ui.on_copy_qr_clicked(move || {
             if let Some(ui) = weak.upgrade() {
                 let pin = ui.get_pair_pin_display().to_string();
-                if pin.trim().is_empty() || pin == "----" {
+                if pin.trim().is_empty() || pin == "----" || pin == "------" {
                     toast("Tap 'Generate code' first".into());
                     return;
                 }

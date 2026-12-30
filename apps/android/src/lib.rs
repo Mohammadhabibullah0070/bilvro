@@ -1202,7 +1202,7 @@ fn android_main(app: slint::android::AndroidApp) {
         ui.on_internet_copy_code_clicked(move || {
             let Some(ui) = weak.upgrade() else { return };
             let pin = ui.get_internet_code().to_string();
-            if pin.trim().is_empty() || pin == "----" {
+            if pin.trim().is_empty() || pin == "----" || pin == "------" {
                 toast("Host an internet code first".into());
                 return;
             }
@@ -2323,7 +2323,7 @@ fn android_main(app: slint::android::AndroidApp) {
         });
     }
 
-    // QR pairing offer (10-min TTL, simple 4-digit code + compact bilvro://pair URI bitmap)
+    // QR pairing offer (10-min TTL, simple 6-digit code + compact bilvro://pair URI bitmap)
     {
         let weak = ui.as_weak();
         let id = identity.clone();
@@ -2366,7 +2366,7 @@ fn android_main(app: slint::android::AndroidApp) {
         ui.on_copy_qr_clicked(move || {
             if let Some(ui) = weak.upgrade() {
                 let pin = ui.get_pair_pin_display().to_string();
-                if pin.trim().is_empty() || pin == "----" {
+                if pin.trim().is_empty() || pin == "----" || pin == "------" {
                     toast("Tap 'Generate code' first".into());
                     return;
                 }

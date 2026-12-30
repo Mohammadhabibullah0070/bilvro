@@ -971,6 +971,8 @@ where
     let mut files_skipped: u64 = 0;
     let mut chunks_transferred: u64 = 0;
     let mut chunks_resumed: u64 = 0;
+    let mut counted_chunks: std::collections::HashSet<(u64, u64)> =
+        std::collections::HashSet::new();
 
     'recv_loop: loop {
         match read_frame_with_limit(recv, config.max_frame_payload_len).await? {
@@ -1110,8 +1112,10 @@ where
                             && *blake3::hash(&vbuf).as_bytes() == expected_hash
                         {
                             verified_chunks.push(idx);
-                            reporter.bytes_done =
-                                reporter.bytes_done.saturating_add(u64::from(len));
+                            if counted_chunks.insert((entry_id, idx)) {
+                                reporter.bytes_done =
+                                    reporter.bytes_done.saturating_add(u64::from(len));
+                            }
                         }
                     }
                 }
@@ -1159,8 +1163,10 @@ where
                                 if let Some(idx) = cur_file_idx {
                                     reporter.add_file_bytes(idx, u64::from(length));
                                 }
-                                reporter.bytes_done =
-                                    reporter.bytes_done.saturating_add(u64::from(length));
+                                if counted_chunks.insert((entry_id, chunk_index)) {
+                                    reporter.bytes_done =
+                                        reporter.bytes_done.saturating_add(u64::from(length));
+                                }
                                 reporter.emit(TransferState::Transferring, &rel_display, false);
                             }
                             if !ok {

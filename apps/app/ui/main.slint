@@ -49,7 +49,7 @@ export component MainWindow inherits Window {
     in property <bool> has-qr-image: false;
     in property <image> qr-image;
     in property <string> qr-payload: "";
-    in property <string> pair-pin-display: "----";
+    in property <string> pair-pin-display: "------";
     in-out property <string> pair-invite-input: "";
     in-out property <string> pair-target-addr: "";
 
@@ -69,7 +69,7 @@ export component MainWindow inherits Window {
 
     // Internet (WebRTC / Cloudflare TURN relay) pairing
     in property <string> internet-status: "Not connected";
-    in property <string> internet-code: "----";
+    in property <string> internet-code: "------";
     in property <bool> internet-hosting: false;
     in property <bool> internet-connected: false;
     in property <string> internet-peer: "";
