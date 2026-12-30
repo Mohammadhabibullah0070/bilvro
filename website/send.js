@@ -789,6 +789,11 @@
     if (side === "send" && activeSend && activeSend.id === id) {
       activeSend.cancelled = true;
       if (activeSend.wakePause) activeSend.wakePause();
+      if (resolveAccept) {
+        const fn = resolveAccept;
+        resolveAccept = null;
+        fn({ accepted: false, reason: "Cancelled" });
+      }
       addHistory({ name: name || activeSend.name, size: activeSend.size, direction: "Sent", peer: peerName, state: "Cancelled" });
       activeSend = null;
     }
@@ -1046,6 +1051,19 @@
         if (activeSend.wakePause) activeSend.wakePause();
         activeSend = null;
       }
+      if (resolveAccept) {
+        const fn = resolveAccept;
+        resolveAccept = null;
+        fn({ accepted: false, reason: "Disconnected" });
+      }
+      for (const item of activeBatch) {
+        if (item.queuedRow) {
+          item.queuedRow.remove();
+          item.queuedRow = null;
+        }
+      }
+      activeBatch = [];
+      updateActiveBadge();
       activeRecv = null;
       pendingOffer = null;
       pendingOffers = [];
@@ -1818,6 +1836,15 @@
   });
 
   closeScannerBtn.addEventListener("click", stopScanner);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!confirmModal.hidden) {
+      pendingCancelTarget = null;
+      confirmModal.hidden = true;
+    } else if (!qrScanModal.hidden) {
+      stopScanner();
+    }
+  });
 
   window.addEventListener("load", startHost);
 })();

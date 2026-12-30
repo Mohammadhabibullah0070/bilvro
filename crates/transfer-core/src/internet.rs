@@ -971,7 +971,7 @@ impl Session {
                         if let Some(item) = deferred {
                             self.send_queue.push_back(item);
                             let _ = self.send_control(json!({"type": "cancel", "id": id})).await;
-                            self.cancel_active_send(&id, false).await;
+                            self.cancel_active_send_mode(&id, false, true).await;
                             self.emit(InternetEvent::Notice(
                                 "Deferred file to end of queue — continuing others".into(),
                             ));
@@ -1084,23 +1084,33 @@ impl Session {
     }
 
     async fn cancel_active_send(&mut self, id: &str, local: bool) {
+        self.cancel_active_send_mode(id, local, false).await;
+    }
+
+    async fn cancel_active_send_mode(&mut self, id: &str, local: bool, deferred: bool) {
         let Some(send) = self.active_send.as_ref() else {
             return;
         };
         if send.id != id {
             return;
         }
+        let target_state_str = if deferred { "paused" } else { "cancelled" };
+        let target_state = if deferred {
+            TransferState::Paused
+        } else {
+            TransferState::Cancelled
+        };
         if send.started {
             // Keep the active send in place until the background file task
             // acknowledges cancellation so leftover binary chunks cannot
             // bleed into the next file's receiver.
             send.cancelled.store(true, Ordering::SeqCst);
-            let _ = self.store.set_state(&send.id, "cancelled");
+            let _ = self.store.set_state(&send.id, target_state_str);
             let (title, peer, bytes, size) =
                 (send.title.clone(), send.peer_name.clone(), send.bytes_sent, send.size);
             self.emit_progress(
                 id,
-                TransferState::Cancelled,
+                target_state,
                 &title,
                 0,
                 1,
