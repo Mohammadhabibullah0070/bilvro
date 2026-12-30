@@ -186,7 +186,10 @@ impl QrPairingOffer {
         if trimmed.len() > 4096 {
             return Err(CoreError::LimitExceeded("QR pairing payload too large".into()));
         }
-        if let Some(query) = trimmed.strip_prefix("bilvro://pair?") {
+        if let Some(query) = trimmed
+            .strip_prefix("bilvro://pair?")
+            .or_else(|| trimmed.strip_prefix("lanxfer://pair?"))
+        {
             let mut pin = "";
             let mut addr_str = "";
             let mut fp_hex = "";

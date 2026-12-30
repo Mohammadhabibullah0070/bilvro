@@ -1939,6 +1939,17 @@ fn main() -> Result<()> {
             let Some(ui) = weak.upgrade() else { return };
             let raw = ui.get_pair_invite_input().to_string();
             let raw_trim = raw.trim();
+            // If user pasted a Browser `/send?code=XXXXXX` QR URL, route directly to Internet Pair.
+            if let Some(code) = raw_trim
+                .split_once("code=")
+                .map(|(_, rest)| rest.chars().take_while(|c| c.is_ascii_digit()).collect::<String>())
+                .filter(|c| c.len() == 6)
+                && (raw_trim.starts_with("http://") || raw_trim.starts_with("https://"))
+            {
+                ui.set_internet_code_input(code.clone().into());
+                ui.invoke_internet_join_clicked(code.into());
+                return;
+            }
             let addr_input = ui.get_pair_target_addr().to_string();
 
             let (addrs, expected_fp, tok, peer_label): (Vec<SocketAddr>, Option<[u8; 32]>, PairingToken, String) =
@@ -1959,8 +1970,8 @@ fn main() -> Result<()> {
                 } else {
                     let offer = match QrPairingOffer::parse_qr_payload(raw_trim) {
                         Ok(o) => o,
-                        Err(err) => {
-                            toast(format!("Enter a 6-digit code or scan QR: {err}"));
+                        Err(_) => {
+                            toast("Not a valid Bilvro QR code — enter a 6-digit code instead".into());
                             return;
                         }
                     };
