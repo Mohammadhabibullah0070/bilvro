@@ -212,6 +212,15 @@
           <h2>Transfer history</h2>
           <button id="clear-history-btn" class="pill-btn ghost compact-btn" type="button">Clear history</button>
         </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;">
+          <input id="history-search" type="search" placeholder="Search files, devices, or dates…" style="flex:1 1 200px;min-width:0;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-soft);color:var(--text);font-size:14px;" />
+          <div id="history-filters" class="btn-row" style="gap:6px;margin:0;">
+            <button class="pill-btn compact-btn history-filter-btn" data-filter="all" type="button">All</button>
+            <button class="pill-btn ghost compact-btn history-filter-btn" data-filter="Sent" type="button">Sent</button>
+            <button class="pill-btn ghost compact-btn history-filter-btn" data-filter="Received" type="button">Received</button>
+            <button class="pill-btn ghost compact-btn history-filter-btn" data-filter="failed" type="button">Failed</button>
+          </div>
+        </div>
         <p id="history-empty" class="muted-small" style="margin-bottom:0;">No transfers recorded yet. History stays only in this browser.</p>
         <div id="history-list" class="history-list"></div>
       </div>

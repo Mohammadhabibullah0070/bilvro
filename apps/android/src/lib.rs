@@ -2546,42 +2546,74 @@ fn android_main(app: slint::android::AndroidApp) {
 
     // Real SQLite History & Trusted Devices
     {
-        let weak = ui.as_weak();
-        let st = Arc::clone(&store);
-        ui.on_refresh_history_clicked(move || {
-            if let Ok(rows) = st.list_history(50)
-                && let Some(ui) = weak.upgrade()
-            {
-                let items: Vec<HistoryRow> = rows
-                    .into_iter()
-                    .map(|r| {
-                        let (icon, label) = match r.state.as_str() {
-                            "completed" => ("check", "Completed"),
-                            "failed" => ("warn", "Failed"),
-                            "cancelled" => ("close", "Cancelled"),
-                            _ => ("dot", "In progress"),
-                        };
-                        HistoryRow {
-                            id: r.transfer_id.into(),
-                            title: format!("{} file(s) ({})", r.total_files, r.direction).into(),
-                            peer_name: r.peer_id.into(),
-                            when_label: "Saved locally".into(),
-                            size_label: format!(
-                                "{} / {}",
-                                format_bytes(r.bytes_verified),
-                                format_bytes(r.total_bytes)
-                            )
-                            .into(),
-                            state: r.state.into(),
-                            state_label: label.into(),
-                            state_icon: icon.into(),
-                            can_retry: false,
-                        }
-                    })
-                    .collect();
-                ui.set_history(ModelRc::from(Rc::new(VecModel::from(items))));
+        let refresh_history = {
+            let weak = ui.as_weak();
+            let st = Arc::clone(&store);
+            move || {
+                if let Ok(rows) = st.list_history(200)
+                    && let Some(ui) = weak.upgrade()
+                {
+                    let query = ui.get_history_search().to_string().trim().to_lowercase();
+                    let filter = ui.get_history_filter().to_string();
+                    let items: Vec<HistoryRow> = rows
+                        .into_iter()
+                        .filter(|r| match filter.as_str() {
+                            "send" => r.direction.eq_ignore_ascii_case("send"),
+                            "recv" => r.direction.eq_ignore_ascii_case("recv"),
+                            "failed" => r.state == "failed" || r.state == "cancelled",
+                            _ => true,
+                        })
+                        .filter_map(|r| {
+                            let when = st.format_timestamp_local(r.updated_at);
+                            let dir_label = if r.direction.eq_ignore_ascii_case("send") {
+                                "Sent"
+                            } else if r.direction.eq_ignore_ascii_case("recv") {
+                                "Received"
+                            } else {
+                                r.direction.as_str()
+                            };
+                            let title = format!("{} file(s) ({dir_label})", r.total_files);
+                            if !query.is_empty() {
+                                let hay = format!(
+                                    "{} {} {} {} {}",
+                                    title, r.peer_id, r.state, dir_label, when
+                                )
+                                .to_lowercase();
+                                if !hay.contains(&query) {
+                                    return None;
+                                }
+                            }
+                            let (icon, label) = match r.state.as_str() {
+                                "completed" => ("check", "Completed"),
+                                "failed" => ("warn", "Failed"),
+                                "cancelled" => ("close", "Cancelled"),
+                                _ => ("dot", "In progress"),
+                            };
+                            Some(HistoryRow {
+                                id: r.transfer_id.into(),
+                                title: title.into(),
+                                peer_name: r.peer_id.into(),
+                                when_label: when.into(),
+                                size_label: format!(
+                                    "{} / {}",
+                                    format_bytes(r.bytes_verified),
+                                    format_bytes(r.total_bytes)
+                                )
+                                .into(),
+                                state: r.state.into(),
+                                state_label: label.into(),
+                                state_icon: icon.into(),
+                                can_retry: false,
+                            })
+                        })
+                        .collect();
+                    ui.set_history(ModelRc::from(Rc::new(VecModel::from(items))));
+                }
             }
-        });
+        };
+        let r1 = refresh_history.clone();
+        ui.on_refresh_history_clicked(move || r1());
+        ui.on_history_filter_changed(move || refresh_history());
     }
     {
         let weak = ui.as_weak();

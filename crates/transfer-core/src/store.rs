@@ -423,6 +423,49 @@ impl TransferStore {
         Ok(())
     }
 
+    /// Format a Unix timestamp (seconds) in the device's local timezone as e.g. `Dec 30, 2026 • 9:18 PM`.
+    pub fn format_timestamp_local(&self, unix_secs: i64) -> String {
+        if unix_secs <= 0 {
+            return "Unknown date".into();
+        }
+        let Ok(conn) = self.conn.lock() else {
+            return "Unknown date".into();
+        };
+        let raw: std::result::Result<String, _> = conn.query_row(
+            "SELECT strftime('%Y-%m-%d %H:%M', ?1, 'unixepoch', 'localtime')",
+            params![unix_secs],
+            |r| r.get(0),
+        );
+        let Ok(s) = raw else {
+            return "Unknown date".into();
+        };
+        let mut parts = s.split(' ');
+        let date_part = parts.next().unwrap_or("");
+        let time_part = parts.next().unwrap_or("");
+        let mut d = date_part.split('-');
+        let year = d.next().unwrap_or("");
+        let month_num = d.next().and_then(|m| m.parse::<usize>().ok()).unwrap_or(0);
+        let day = d.next().and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
+        const MONTHS: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let month = MONTHS.get(month_num.saturating_sub(1)).copied().unwrap_or("");
+        let mut t = time_part.split(':');
+        let hour24 = t.next().and_then(|h| h.parse::<u32>().ok()).unwrap_or(0);
+        let minute = t.next().unwrap_or("00");
+        let (hour12, ampm) = match hour24 {
+            0 => (12, "AM"),
+            1..=11 => (hour24, "AM"),
+            12 => (12, "PM"),
+            _ => (hour24 - 12, "PM"),
+        };
+        if month.is_empty() || day == 0 {
+            s
+        } else {
+            format!("{month} {day}, {year} • {hour12}:{minute} {ampm}")
+        }
+    }
+
     pub fn list_history(&self, limit: u32) -> Result<Vec<TransferRecord>> {
         let conn = self.lock_conn()?;
         let mut stmt = conn.prepare(

@@ -79,6 +79,8 @@ export component MainWindow inherits Window {
     // Live transfers & history (real SQLite + ProgressSnapshot)
     in property <[TransferItem]> transfers: [];
     in property <[HistoryRow]> history: [];
+    in-out property <string> history-search: "";
+    in-out property <string> history-filter: "all";
     in property <[PeerItem]> trusted-devices: [];
     in property <string> trusted-text: "No trusted devices paired yet.";
 
@@ -117,6 +119,7 @@ export component MainWindow inherits Window {
     callback clear-finished-transfers();
     callback dismiss-transfer(string /* id */);
     callback refresh-history-clicked();
+    callback history-filter-changed();
     callback clear-history-clicked();
     callback refresh-trusted-clicked();
     callback pick-dest-clicked();
@@ -1174,13 +1177,58 @@ export component MainWindow inherits Window {
                         spacing: 8px;
                         PillButton { compact: true; icon: "refresh"; label: "Refresh"; clicked => { root.refresh-history-clicked(); } }
                         PillButton { compact: true; icon: "folder"; label: root.is-compact ? "Folder" : "Open receive folder"; clicked => { root.open-receive-folder-clicked(); } }
-                        if root.history.length > 0: PillButton { compact: true; variant: "ghost"; icon: "close"; label: "Clear"; clicked => { root.clear-history-clicked(); } }
+                        if root.history.length > 0 || root.history-search != "" || root.history-filter != "all": PillButton { compact: true; variant: "ghost"; icon: "close"; label: "Clear"; clicked => { root.clear-history-clicked(); } }
+                    }
+                    WarmCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 10px;
+                            LineEdit {
+                                text <=> root.history-search;
+                                placeholder-text: "Search files, devices, or dates…";
+                                edited => { root.history-filter-changed(); }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                PillButton {
+                                    compact: true;
+                                    variant: root.history-filter == "all" ? "primary" : "ghost";
+                                    label: "All";
+                                    clicked => { root.history-filter = "all"; root.history-filter-changed(); }
+                                }
+                                PillButton {
+                                    compact: true;
+                                    variant: root.history-filter == "send" ? "primary" : "ghost";
+                                    label: "Sent";
+                                    clicked => { root.history-filter = "send"; root.history-filter-changed(); }
+                                }
+                                PillButton {
+                                    compact: true;
+                                    variant: root.history-filter == "recv" ? "primary" : "ghost";
+                                    label: "Received";
+                                    clicked => { root.history-filter = "recv"; root.history-filter-changed(); }
+                                }
+                                PillButton {
+                                    compact: true;
+                                    variant: root.history-filter == "failed" ? "primary" : "ghost";
+                                    label: "Failed";
+                                    clicked => { root.history-filter = "failed"; root.history-filter-changed(); }
+                                }
+                            }
+                        }
                     }
                     if root.history.length == 0: WarmCard {
                         VerticalLayout {
                             padding: 28px; spacing: 8px; alignment: center;
-                            Text { text: "No transfers recorded yet"; color: Tokens.text-primary; font-size: Tokens.font-heading; font-weight: 700; horizontal-alignment: center; wrap: word-wrap; }
-                            Text { text: "Completed and cancelled transfers are saved locally in SQLite."; color: Tokens.text-muted; font-size: Tokens.font-small; horizontal-alignment: center; wrap: word-wrap; }
+                            Text {
+                                text: root.history-search != "" || root.history-filter != "all" ? "No matching transfers" : "No transfers recorded yet";
+                                color: Tokens.text-primary; font-size: Tokens.font-heading; font-weight: 700; horizontal-alignment: center; wrap: word-wrap;
+                            }
+                            Text {
+                                text: root.history-search != "" || root.history-filter != "all" ? "Try another search term or filter." : "Completed and cancelled transfers are saved locally in SQLite.";
+                                color: Tokens.text-muted; font-size: Tokens.font-small; horizontal-alignment: center; wrap: word-wrap;
+                            }
                         }
                     }
                     if root.history.length > 0: ListView {
@@ -1193,7 +1241,7 @@ export component MainWindow inherits Window {
                                     VerticalLayout {
                                         horizontal-stretch: 1; min-width: 0px; spacing: 4px;
                                         Text { text: row.title; color: Tokens.text-primary; font-size: Tokens.font-body; font-weight: 700; overflow: elide; }
-                                        Text { text: row.peer-name + " • " + row.size-label + " • " + row.when-label; color: Tokens.text-muted; font-size: Tokens.font-small; overflow: elide; }
+                                        Text { text: row.peer-name + " • " + row.size-label + " • " + row.when-label; color: Tokens.text-muted; font-size: Tokens.font-small; overflow: elide; wrap: word-wrap; }
                                     }
                                     StatusBadge {
                                         icon: row.state-icon;

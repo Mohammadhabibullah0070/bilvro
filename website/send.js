@@ -430,6 +430,10 @@
     } catch (_) {}
   };
 
+  const historySearchInput = document.getElementById("history-search");
+  const historyFilterBtns = document.querySelectorAll(".history-filter-btn");
+  let historyFilter = "all";
+
   const addHistory = (entry) => {
     const list = loadJson(STORAGE.history, []);
     list.unshift({ ...entry, when: new Date().toLocaleString() });
@@ -438,8 +442,22 @@
   };
 
   const renderHistory = () => {
-    const list = loadJson(STORAGE.history, []);
+    const all = loadJson(STORAGE.history, []);
+    const q = (historySearchInput?.value || "").trim().toLowerCase();
+    const list = all.filter((item) => {
+      if (historyFilter === "Sent" && item.direction !== "Sent") return false;
+      if (historyFilter === "Received" && item.direction !== "Received") return false;
+      if (historyFilter === "failed" && item.state === "Completed") return false;
+      if (q) {
+        const hay = `${item.name || ""} ${item.peer || ""} ${item.direction || ""} ${item.state || ""} ${item.when || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
     historyEmpty.hidden = list.length > 0;
+    historyEmpty.textContent = all.length > 0
+      ? "No transfers match your search or filter."
+      : "No transfers recorded yet. History stays only in this browser.";
     historyList.innerHTML = "";
     for (const item of list) {
       const div = document.createElement("div");
@@ -457,6 +475,18 @@
       historyList.appendChild(div);
     }
   };
+  if (historySearchInput) {
+    historySearchInput.addEventListener("input", renderHistory);
+  }
+  historyFilterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      historyFilter = btn.dataset.filter || "all";
+      historyFilterBtns.forEach((b) => {
+        b.classList.toggle("ghost", b !== btn);
+      });
+      renderHistory();
+    });
+  });
   renderHistory();
 
   // Trusted/recent paired devices storage
