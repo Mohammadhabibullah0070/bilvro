@@ -17,6 +17,7 @@ pub mod tcp_transport;
 pub mod transfer;
 pub mod transport;
 pub mod trust;
+pub mod updater;
 
 pub use config::{ConflictPolicy, EngineConfig};
 pub use error::{CoreError, Result};

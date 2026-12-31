@@ -93,6 +93,14 @@ export component MainWindow inherits Window {
     in-out property <string> confirm-body: "";
     in-out property <string> pending-cancel-id: "";
 
+    // In-app update modal
+    in-out property <bool> show-update-modal: false;
+    in-out property <string> update-version: "";
+    in-out property <string> update-notes: "";
+    in-out property <bool> update-downloading: false;
+    in-out property <float> update-progress: 0.0;
+    in-out property <string> update-status: "";
+
     // Live backend callbacks
     callback scan-clicked();
     callback select-peer(string /* id */);
@@ -132,6 +140,9 @@ export component MainWindow inherits Window {
     callback internet-stop-clicked();
     callback internet-copy-code-clicked();
     callback send-internet-clicked();
+    callback check-update-clicked();
+    callback install-update-clicked();
+    callback dismiss-update-modal();
 
     VerticalLayout {
         x: 0px;
@@ -1407,9 +1418,21 @@ export component MainWindow inherits Window {
                                     }
                                     PillButton { compact: true; variant: "danger"; label: "Revoke"; clicked => { root.revoke-device-clicked(dev.id); } }
                                 }
-                                Text {
-                                    text: "Bilvro v" + root.app-version;
-                                    color: Tokens.text-muted; font-size: Tokens.font-caption; wrap: word-wrap;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: space-between;
+                                    Text {
+                                        text: "Bilvro v" + root.app-version;
+                                        color: Tokens.text-muted; font-size: Tokens.font-caption;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+                                    PillButton {
+                                        compact: true;
+                                        icon: "refresh";
+                                        label: "Check for updates";
+                                        clicked => { root.check-update-clicked(); }
+                                    }
                                 }
                             }
                         }
@@ -1488,6 +1511,77 @@ export component MainWindow inherits Window {
                             root.show-confirm = false;
                             root.transfer-action(root.pending-cancel-id, "cancel");
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── One-Tap In-App Update Modal ────────────────────────────────────────
+    if root.show-update-modal: Rectangle {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        background: #00000088;
+        TouchArea {
+            clicked => {
+                if !root.update-downloading {
+                    root.dismiss-update-modal();
+                }
+            }
+        }
+
+        WarmCard {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Math.min(420px, parent.width - 36px);
+            height: update-modal-layout.preferred-height;
+            TouchArea {}
+            update-modal-layout := VerticalLayout {
+                padding: 22px; spacing: 14px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    Icon { name: "refresh"; size: 22px; tint: Tokens.accent; y: 2px; }
+                    Text {
+                        text: "Update available — v" + root.update-version;
+                        color: Tokens.text-primary; font-size: Tokens.font-heading; font-weight: 700;
+                        horizontal-stretch: 1; wrap: word-wrap;
+                    }
+                }
+                if root.update-notes != "": Text {
+                    text: root.update-notes;
+                    color: Tokens.text-secondary; font-size: Tokens.font-small; wrap: word-wrap;
+                }
+                if root.update-downloading || root.update-status != "": VerticalLayout {
+                    spacing: 6px;
+                    if root.update-downloading: Rectangle {
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Tokens.border;
+                        clip: true;
+                        Rectangle {
+                            x: 0px; y: 0px;
+                            height: parent.height;
+                            width: parent.width * Math.max(0.0, Math.min(1.0, root.update-progress));
+                            border-radius: 4px;
+                            background: Tokens.accent;
+                        }
+                    }
+                    if root.update-status != "": Text {
+                        text: root.update-status;
+                        color: Tokens.text-muted; font-size: Tokens.font-caption; wrap: word-wrap;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px; alignment: end;
+                    PillButton {
+                        compact: true;
+                        label: "Later";
+                        clicked => { root.dismiss-update-modal(); }
+                    }
+                    if !root.update-downloading: PillButton {
+                        compact: true;
+                        variant: "primary";
+                        label: "Update now";
+                        clicked => { root.install-update-clicked(); }
                     }
                 }
             }

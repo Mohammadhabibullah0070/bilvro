@@ -48,6 +48,7 @@ mod jni_bridge {
     static DEST_TX: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
     static QR_SCANNED_TX: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
     static STATUS_TX: OnceLock<mpsc::UnboundedSender<String>> = OnceLock::new();
+    static UPDATE_TX: OnceLock<mpsc::UnboundedSender<(i32, String, bool)>> = OnceLock::new();
 
     pub fn init(vm_ptr: *mut std::ffi::c_void, activity_ptr: *mut std::ffi::c_void) {
         if vm_ptr.is_null() || activity_ptr.is_null() {
@@ -84,6 +85,28 @@ mod jni_bridge {
 
     pub fn set_status_sender(tx: mpsc::UnboundedSender<String>) {
         let _ = STATUS_TX.set(tx);
+    }
+
+    pub fn set_update_sender(tx: mpsc::UnboundedSender<(i32, String, bool)>) {
+        let _ = UPDATE_TX.set(tx);
+    }
+
+    pub fn download_and_install_update(url: &str) {
+        let Some(ctx) = ANDROID_CTX.get() else {
+            return;
+        };
+        let Ok(mut env) = ctx.vm.attach_current_thread() else {
+            return;
+        };
+        let Ok(jurl) = env.new_string(url) else {
+            return;
+        };
+        let _ = env.call_method(
+            ctx.activity.as_obj(),
+            "downloadAndInstallUpdate",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&jurl)],
+        );
     }
 
     pub fn stage_pending_uri(id: &str) -> Option<PathBuf> {
@@ -390,6 +413,20 @@ mod jni_bridge {
             && let Some(tx) = STATUS_TX.get()
         {
             let _ = tx.send(s);
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_bilvro_app_MainActivity_nativeOnUpdateProgress(
+        mut env: JNIEnv,
+        _class: JObject,
+        percent: jni::sys::jint,
+        status: JString,
+        done: jni::sys::jboolean,
+    ) {
+        let s: String = env.get_string(&status).map(Into::into).unwrap_or_default();
+        if let Some(tx) = UPDATE_TX.get() {
+            let _ = tx.send((percent, s, done != 0));
         }
     }
 }
@@ -3049,6 +3086,130 @@ fn android_main(app: slint::android::AndroidApp) {
                 ui.set_toast_text("".into());
             }
         });
+    }
+
+    // ─── One-Tap In-App Update Checker (GitHub Releases) ────────────────────
+    {
+        let pending_update: Arc<Mutex<Option<transfer_core::updater::UpdateInfo>>> =
+            Arc::new(Mutex::new(None));
+        let (update_tx, mut update_rx) = mpsc::unbounded_channel::<(i32, String, bool)>();
+        jni_bridge::set_update_sender(update_tx);
+        {
+            let weak = ui.as_weak();
+            rt.spawn(async move {
+                while let Some((pct, status, done)) = update_rx.recv().await {
+                    let w = weak.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = w.upgrade() {
+                            ui.set_update_progress((pct.clamp(0, 100) as f32) / 100.0);
+                            ui.set_update_status(status.into());
+                            if done {
+                                ui.set_update_downloading(false);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        let spawn_check = {
+            let weak = ui.as_weak();
+            let rt_h = rt.clone();
+            let pending = Arc::clone(&pending_update);
+            move |manual: bool| {
+                let w = weak.clone();
+                let pending = Arc::clone(&pending);
+                if manual {
+                    if let Some(ui) = w.upgrade() {
+                        ui.set_toast_text("Checking for updates...".into());
+                    }
+                }
+                rt_h.spawn(async move {
+                    let current = env!("CARGO_PKG_VERSION");
+                    match transfer_core::updater::check_latest_update(current).await {
+                        Ok(Some(info)) => {
+                            let ver = info.version.clone();
+                            let notes = info.notes.clone();
+                            if let Ok(mut g) = pending.lock() {
+                                *g = Some(info);
+                            }
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = w.upgrade() {
+                                    ui.set_update_version(ver.into());
+                                    ui.set_update_notes(notes.into());
+                                    ui.set_update_progress(0.0);
+                                    ui.set_update_status("".into());
+                                    ui.set_update_downloading(false);
+                                    ui.set_show_update_modal(true);
+                                    ui.set_toast_text("".into());
+                                }
+                            });
+                        }
+                        Ok(None) => {
+                            if manual {
+                                let msg = format!("You're up to date (v{current})");
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    if let Some(ui) = w.upgrade() {
+                                        ui.set_toast_text(msg.into());
+                                    }
+                                });
+                            }
+                        }
+                        Err(err) => {
+                            if manual {
+                                let msg = format!("Update check failed: {err}");
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    if let Some(ui) = w.upgrade() {
+                                        ui.set_toast_text(msg.into());
+                                    }
+                                });
+                            }
+                        }
+                    }
+                });
+            }
+        };
+
+        // Quiet startup check after UI settles
+        {
+            let check = spawn_check.clone();
+            let rt_h = rt.clone();
+            rt_h.spawn(async move {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                check(false);
+            });
+        }
+
+        ui.on_check_update_clicked(move || spawn_check(true));
+
+        {
+            let weak = ui.as_weak();
+            let pending = Arc::clone(&pending_update);
+            ui.on_install_update_clicked(move || {
+                let Some(ui) = weak.upgrade() else { return };
+                let info = pending.lock().ok().and_then(|g| g.clone());
+                let Some(info) = info else { return };
+                let Some(url) = info.apk_url else {
+                    ui.set_update_status("No APK found in latest release.".into());
+                    return;
+                };
+                ui.set_update_downloading(true);
+                ui.set_update_progress(0.0);
+                ui.set_update_status("Starting download...".into());
+                jni_bridge::download_and_install_update(&url);
+            });
+        }
+
+        {
+            let weak = ui.as_weak();
+            ui.on_dismiss_update_modal(move || {
+                if let Some(ui) = weak.upgrade() {
+                    if !ui.get_update_downloading() {
+                        ui.set_show_update_modal(false);
+                    }
+                }
+            });
+        }
     }
 
     let _ = ui.run();

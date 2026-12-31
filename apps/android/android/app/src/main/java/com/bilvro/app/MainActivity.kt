@@ -28,6 +28,8 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -53,11 +55,14 @@ class MainActivity : NativeActivity() {
     private var multicastLock: WifiManager.MulticastLock? = null
     private val pendingUris = ConcurrentHashMap<String, PendingEntry>()
     private val nextPendingId = AtomicLong(1)
+    @Volatile
+    private var pendingInstallAfterPermission = false
 
     private external fun nativeOnPickedPaths(joinedPaths: String)
     private external fun nativeOnDestFolderChanged(displayLabel: String)
     private external fun nativeOnQrScanned(rawPayload: String)
     private external fun nativeOnStatusMessage(message: String)
+    private external fun nativeOnUpdateProgress(percent: Int, status: String, done: Boolean)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -220,6 +225,12 @@ class MainActivity : NativeActivity() {
     override fun onResume() {
         super.onResume()
         acquireMulticastLock()
+        if (pendingInstallAfterPermission) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()) {
+                pendingInstallAfterPermission = false
+                launchUpdateInstaller()
+            }
+        }
     }
 
     override fun onPause() {
@@ -992,6 +1003,112 @@ class MainActivity : NativeActivity() {
                 NotificationManager.IMPORTANCE_DEFAULT
             )
             nm.createNotificationChannel(channel)
+        }
+    }
+
+    @Suppress("unused")
+    fun downloadAndInstallUpdate(url: String) {
+        Thread {
+            try {
+                nativeOnUpdateProgress(0, "Starting download...", false)
+                val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+                val partFile = File(updatesDir, "${UpdateFileProvider.APK_FILE_NAME}.part")
+                val finalFile = File(updatesDir, UpdateFileProvider.APK_FILE_NAME)
+                if (partFile.exists()) partFile.delete()
+
+                var currentUrl = url
+                var conn: HttpURLConnection? = null
+                for (hop in 0..5) {
+                    val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        instanceFollowRedirects = false
+                        setRequestProperty("User-Agent", "Bilvro-Android")
+                    }
+                    val code = c.responseCode
+                    if (code in 300..399) {
+                        val loc = c.getHeaderField("Location")
+                        c.disconnect()
+                        if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect location")
+                        currentUrl = URL(URL(currentUrl), loc).toString()
+                        continue
+                    }
+                    if (code !in 200..299) {
+                        c.disconnect()
+                        throw IllegalStateException("Download server returned HTTP $code")
+                    }
+                    conn = c
+                    break
+                }
+                val activeConn = conn ?: throw IllegalStateException("Too many redirects")
+                val totalBytes = activeConn.contentLengthLong
+                var downloaded = 0L
+                var lastReportedPct = -1
+                val buf = ByteArray(64 * 1024)
+                activeConn.inputStream.use { input ->
+                    partFile.outputStream().use { output ->
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            output.write(buf, 0, n)
+                            downloaded += n
+                            if (totalBytes > 0) {
+                                val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 99)
+                                if (pct != lastReportedPct) {
+                                    lastReportedPct = pct
+                                    val mb = downloaded / (1024.0 * 1024.0)
+                                    val totMb = totalBytes / (1024.0 * 1024.0)
+                                    nativeOnUpdateProgress(
+                                        pct,
+                                        String.format("Downloading update… %.1f / %.1f MB", mb, totMb),
+                                        false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                activeConn.disconnect()
+
+                if (downloaded <= 0L) {
+                    throw IllegalStateException("Downloaded file was empty")
+                }
+                if (finalFile.exists()) finalFile.delete()
+                if (!partFile.renameTo(finalFile)) {
+                    partFile.copyTo(finalFile, overwrite = true)
+                    partFile.delete()
+                }
+                nativeOnUpdateProgress(100, "Opening installer…", true)
+                runOnUiThread { launchUpdateInstaller() }
+            } catch (e: Exception) {
+                Log.w("Bilvro", "Update download failed: ${e.message}")
+                nativeOnUpdateProgress(0, "Update failed: ${e.message ?: "network error"}", true)
+            }
+        }.start()
+    }
+
+    private fun launchUpdateInstaller() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                pendingInstallAfterPermission = true
+                nativeOnStatusMessage("Turn on \"Allow from this source\" once to install the update.")
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(permIntent)
+                return
+            }
+            val apkUri = UpdateFileProvider.apkUri()
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+        } catch (e: Exception) {
+            Log.w("Bilvro", "Failed to launch installer: ${e.message}")
+            nativeOnStatusMessage("Could not open installer: ${e.message}")
         }
     }
 
