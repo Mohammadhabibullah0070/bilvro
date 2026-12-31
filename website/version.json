@@ -1,0 +1,7 @@
+{
+  "version": "0.5.0",
+  "notes": "- macOS & Linux native builds available\n- Installable Web App (PWA) for iPhone & iPad\n- One-tap in-app updater on Windows & Android\n- Unified 6-digit pairing & searchable history\n- Per-file Pause/Resume/Skip & zero-copy SD card storage",
+  "html_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0",
+  "apk_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-android-arm64.apk",
+  "windows_zip_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-windows-x64.zip"
+}

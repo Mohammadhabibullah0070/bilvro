@@ -8,19 +8,26 @@ use tokio::io::AsyncWriteExt;
 
 use crate::{CoreError, Result};
 
-/// Public GitHub Releases API endpoint for Bilvro's latest release.
+/// Primary update manifest hosted on Bilvro's Vercel CDN (no GitHub API rate limit).
+pub const VERSION_MANIFEST_URL: &str = "https://bilvro.vercel.app/version.json";
+
+/// Fallback public GitHub Releases API endpoint for Bilvro's latest release.
 pub const GITHUB_LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/Mohammadhabibullah0070/bilvro/releases/latest";
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(8);
 
 /// Metadata for an available newer release.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct UpdateInfo {
     pub version: String,
+    #[serde(default)]
     pub notes: String,
+    #[serde(default)]
     pub html_url: String,
+    #[serde(default)]
     pub apk_url: Option<String>,
+    #[serde(default)]
     pub windows_zip_url: Option<String>,
 }
 
@@ -82,28 +89,56 @@ fn format_release_notes(body: Option<&str>) -> String {
     }
 }
 
-/// Query GitHub Releases for a version newer than `current_version`.
+/// Query Bilvro's update manifest (with GitHub Releases API fallback) for a newer version.
 ///
 /// Returns `Ok(Some(info))` when a newer release exists, `Ok(None)` when already
-/// up to date, and `Err(...)` when the network request or JSON parse fails.
+/// up to date, and `Err(...)` when both endpoints fail.
 pub async fn check_latest_update(current_version: &str) -> Result<Option<UpdateInfo>> {
     let client = reqwest::Client::builder()
         .timeout(CHECK_TIMEOUT)
         .build()
         .map_err(|e| CoreError::Protocol(format!("update check failed: {e}")))?;
 
+    // 1. Primary: Vercel CDN manifest (unlimited, zero rate-limit risk)
+    if let Ok(resp) = client
+        .get(VERSION_MANIFEST_URL)
+        .header("Accept", "application/json")
+        .header("User-Agent", format!("Bilvro/{current_version}"))
+        .send()
+        .await
+        && resp.status().is_success()
+        && let Ok(mut manifest) = resp.json::<UpdateInfo>().await
+    {
+        if !is_newer_version(current_version, &manifest.version) {
+            return Ok(None);
+        }
+        manifest.version = manifest
+            .version
+            .trim()
+            .trim_start_matches(['v', 'V'])
+            .to_owned();
+        manifest.notes = format_release_notes(Some(&manifest.notes));
+        return Ok(Some(manifest));
+    }
+
+    // 2. Fallback: GitHub Releases API
     let resp = client
         .get(GITHUB_LATEST_RELEASE_URL)
         .header("Accept", "application/vnd.github+json")
         .header("User-Agent", format!("Bilvro/{current_version}"))
         .send()
         .await
-        .map_err(|e| CoreError::Protocol(format!("could not reach update server: {e}")))?;
+        .map_err(|_| CoreError::Protocol("No internet connection or server unreachable".into()))?;
 
+    let status = resp.status().as_u16();
+    if status == 403 || status == 429 {
+        return Err(CoreError::Protocol(
+            "Too many checks right now — try again in a few minutes".into(),
+        ));
+    }
     if !resp.status().is_success() {
         return Err(CoreError::Protocol(format!(
-            "update server returned HTTP {}",
-            resp.status().as_u16()
+            "Update server unavailable (HTTP {status})"
         )));
     }
 

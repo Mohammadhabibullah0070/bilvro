@@ -2596,7 +2596,9 @@ fn main() -> Result<()> {
                         }
                         Err(err) => {
                             if manual {
-                                let msg = format!("Update check failed: {err}");
+                                let raw = err.to_string();
+                                let clean = raw.strip_prefix("protocol error: ").unwrap_or(&raw);
+                                let msg = format!("Update check: {clean}");
                                 let _ = slint::invoke_from_event_loop(move || {
                                     if let Some(ui) = w.upgrade() {
                                         ui.set_toast_text(msg.into());
