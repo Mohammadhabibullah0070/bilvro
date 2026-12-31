@@ -34,7 +34,7 @@ export component MainWindow inherits Window {
     in-out property <string> device-name-draft: "";
     in property <string> device-fingerprint: "initializing...";
     in property <string> listen-addr: "starting...";
-    in property <string> app-version: "0.1.0";
+    in property <string> app-version: "0.5.1";
     in-out property <string> dest-dir: "";
     in-out property <int> conflict-index: 1; // 0=Ask, 1=Keep Both, 2=Skip, 3=Replace
     in-out property <int> visibility-index: 0; // 0=Everyone nearby, 1=Trusted only, 2=Hidden
@@ -86,6 +86,7 @@ export component MainWindow inherits Window {
 
     // Floating toast (auto-dismiss, zero layout shift)
     in-out property <string> toast-text: "";
+    in-out property <bool> toast-is-error: false;
 
     // Confirm modal guard
     in-out property <bool> show-confirm: false;
@@ -1351,7 +1352,7 @@ export component MainWindow inherits Window {
                                 }
                                 HorizontalLayout {
                                     spacing: 10px;
-                                    Text { text: "Save to: " + root.dest-dir; color: Tokens.text-secondary; font-size: Tokens.font-small; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; wrap: char-wrap; }
+                                    Text { text: "Save to: " + root.dest-dir; color: Tokens.text-secondary; font-size: Tokens.font-small; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; wrap: word-wrap; }
                                     PillButton { compact: true; icon: "folder"; label: "Change"; clicked => { root.pick-dest-clicked(); } }
                                 }
                                 if root.show-battery-opt: HorizontalLayout {
@@ -1461,22 +1462,28 @@ export component MainWindow inherits Window {
     if root.toast-text != "": Rectangle {
         x: root.is-compact ? (root.width - self.width) / 2 : 276px;
         y: root.is-compact ? root.safe-area-insets.top + 8px : root.height - self.height - 20px;
-        width: Math.min(380px, root.is-compact ? root.width - 32px : root.width - 520px);
-        height: 46px;
-        border-radius: Tokens.r-pill;
+        width: Math.min(400px, root.is-compact ? root.width - 32px : root.width - 520px);
+        height: Math.max(46px, toast-layout.preferred-height);
+        border-radius: 16px;
         background: Tokens.surface;
         border-width: 1px;
-        border-color: Tokens.accent;
+        border-color: root.toast-is-error ? Tokens.danger : Tokens.accent;
         drop-shadow-blur: 14px;
         drop-shadow-color: #00000044;
 
-        HorizontalLayout {
-            padding-left: 16px; padding-right: 10px; spacing: 10px;
-            Icon { name: "check"; size: 15px; tint: Tokens.accent; y: (parent.height - self.height) / 2; }
+        toast-layout := HorizontalLayout {
+            padding-left: 14px; padding-right: 8px; padding-top: 8px; padding-bottom: 8px; spacing: 10px;
+            Icon {
+                name: root.toast-is-error ? "warn" : "check";
+                size: 16px;
+                tint: root.toast-is-error ? Tokens.danger : Tokens.accent;
+                y: (parent.height - self.height) / 2;
+            }
             Text {
                 text: root.toast-text; color: Tokens.text-primary;
                 font-size: Tokens.font-small; font-weight: 600;
-                vertical-alignment: center; horizontal-stretch: 1; overflow: elide;
+                vertical-alignment: center; horizontal-stretch: 1;
+                wrap: word-wrap;
             }
             PillButton { compact: true; variant: "ghost"; icon: "close"; label: ""; min-width: 32px; clicked => { root.dismiss-toast(); } }
         }

@@ -909,6 +909,12 @@
   gap: 18px;
 }
 
+@media (min-width: 901px) {
+  .install-grid > .install-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 .install-card {
   padding: 26px;
   border-radius: var(--radius-lg);

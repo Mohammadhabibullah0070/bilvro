@@ -214,12 +214,21 @@ where
     let mut downloaded: u64 = 0;
     let mut last_pct: i32 = -1;
 
-    while let Some(chunk) = resp
-        .chunk()
-        .await
-        .map_err(|e| CoreError::Protocol(format!("download interrupted: {e}")))?
-    {
-        file.write_all(&chunk).await?;
+    loop {
+        let chunk = match resp.chunk().await {
+            Ok(Some(c)) => c,
+            Ok(None) => break,
+            Err(e) => {
+                drop(file);
+                let _ = tokio::fs::remove_file(dest).await;
+                return Err(CoreError::Protocol(format!("download interrupted: {e}")));
+            }
+        };
+        if let Err(e) = file.write_all(&chunk).await {
+            drop(file);
+            let _ = tokio::fs::remove_file(dest).await;
+            return Err(e.into());
+        }
         downloaded = downloaded.saturating_add(chunk.len() as u64);
         if total > 0 {
             let pct = ((downloaded.saturating_mul(100)) / total) as i32;
@@ -229,8 +238,14 @@ where
             }
         }
     }
-    file.flush().await?;
+    if let Err(e) = file.flush().await {
+        drop(file);
+        let _ = tokio::fs::remove_file(dest).await;
+        return Err(e.into());
+    }
     if downloaded == 0 {
+        drop(file);
+        let _ = tokio::fs::remove_file(dest).await;
         return Err(CoreError::Protocol("downloaded file was empty".into()));
     }
     on_progress(downloaded, total.max(downloaded));

@@ -868,7 +868,12 @@ fn android_main(app: slint::android::AndroidApp) {
     ui.set_device_fingerprint(identity.fingerprint_hex().into());
     let initial_dest = jni_bridge::get_saved_dest_label()
         .unwrap_or_else(|| recv_dir.display().to_string());
-    ui.set_dest_dir(initial_dest.into());
+    let display_dest = if initial_dest.starts_with("/data/user/") || initial_dest.starts_with("/data/data/") {
+        "App storage (tap Change to pick a folder)".to_owned()
+    } else {
+        initial_dest
+    };
+    ui.set_dest_dir(display_dest.into());
     ui.set_app_version(env!("CARGO_PKG_VERSION").into());
 
     let selected_paths: Arc<Mutex<Vec<PathBuf>>> = Arc::new(Mutex::new(Vec::new()));
@@ -2622,7 +2627,7 @@ fn android_main(app: slint::android::AndroidApp) {
                         .filter(|r| match filter.as_str() {
                             "send" => r.direction.eq_ignore_ascii_case("send"),
                             "recv" => r.direction.eq_ignore_ascii_case("recv"),
-                            "failed" => r.state == "failed" || r.state == "cancelled",
+                            "failed" => r.state == "failed" || r.state == "cancelled" || r.state == "declined",
                             _ => true,
                         })
                         .filter_map(|r| {
@@ -2660,6 +2665,8 @@ fn android_main(app: slint::android::AndroidApp) {
                                 "completed" => ("check", "Completed"),
                                 "failed" => ("warn", "Failed"),
                                 "cancelled" => ("close", "Cancelled"),
+                                "declined" => ("close", "Declined"),
+                                "skipped" => ("close", "Skipped"),
                                 _ => ("dot", "In progress"),
                             };
                             Some(HistoryRow {
@@ -3083,6 +3090,7 @@ fn android_main(app: slint::android::AndroidApp) {
         let weak = ui.as_weak();
         ui.on_dismiss_toast(move || {
             if let Some(ui) = weak.upgrade() {
+                ui.set_toast_is_error(false);
                 ui.set_toast_text("".into());
             }
         });
@@ -3121,6 +3129,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 let pending = Arc::clone(&pending);
                 if manual {
                     if let Some(ui) = w.upgrade() {
+                        ui.set_toast_is_error(false);
                         ui.set_toast_text("Checking for updates...".into());
                     }
                 }
@@ -3150,6 +3159,7 @@ fn android_main(app: slint::android::AndroidApp) {
                                 let msg = format!("You're up to date (v{current})");
                                 let _ = slint::invoke_from_event_loop(move || {
                                     if let Some(ui) = w.upgrade() {
+                                        ui.set_toast_is_error(false);
                                         ui.set_toast_text(msg.into());
                                     }
                                 });
@@ -3162,6 +3172,7 @@ fn android_main(app: slint::android::AndroidApp) {
                                 let msg = format!("Update check: {clean}");
                                 let _ = slint::invoke_from_event_loop(move || {
                                     if let Some(ui) = w.upgrade() {
+                                        ui.set_toast_is_error(true);
                                         ui.set_toast_text(msg.into());
                                     }
                                 });

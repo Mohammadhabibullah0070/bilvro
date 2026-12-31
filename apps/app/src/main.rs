@@ -2142,7 +2142,7 @@ fn main() -> Result<()> {
                         .filter(|r| match filter.as_str() {
                             "send" => r.direction.eq_ignore_ascii_case("send"),
                             "recv" => r.direction.eq_ignore_ascii_case("recv"),
-                            "failed" => r.state == "failed" || r.state == "cancelled",
+                            "failed" => r.state == "failed" || r.state == "cancelled" || r.state == "declined",
                             _ => true,
                         })
                         .filter_map(|r| {
@@ -2180,6 +2180,8 @@ fn main() -> Result<()> {
                                 "completed" => ("check", "Completed"),
                                 "failed" => ("warn", "Failed"),
                                 "cancelled" => ("close", "Cancelled"),
+                                "declined" => ("close", "Declined"),
+                                "skipped" => ("close", "Skipped"),
                                 _ => ("dot", "In progress"),
                             };
                             Some(HistoryRow {
@@ -2543,6 +2545,7 @@ fn main() -> Result<()> {
         let weak = ui.as_weak();
         ui.on_dismiss_toast(move || {
             if let Some(ui) = weak.upgrade() {
+                ui.set_toast_is_error(false);
                 ui.set_toast_text("".into());
             }
         });
@@ -2561,6 +2564,7 @@ fn main() -> Result<()> {
                 let w = weak.clone();
                 let pending = Arc::clone(&pending);
                 if manual && let Some(ui) = w.upgrade() {
+                    ui.set_toast_is_error(false);
                     ui.set_toast_text("Checking for updates...".into());
                 }
                 rt_h.spawn(async move {
@@ -2589,6 +2593,7 @@ fn main() -> Result<()> {
                                 let msg = format!("You're up to date (v{current})");
                                 let _ = slint::invoke_from_event_loop(move || {
                                     if let Some(ui) = w.upgrade() {
+                                        ui.set_toast_is_error(false);
                                         ui.set_toast_text(msg.into());
                                     }
                                 });
@@ -2601,6 +2606,7 @@ fn main() -> Result<()> {
                                 let msg = format!("Update check: {clean}");
                                 let _ = slint::invoke_from_event_loop(move || {
                                     if let Some(ui) = w.upgrade() {
+                                        ui.set_toast_is_error(true);
                                         ui.set_toast_text(msg.into());
                                     }
                                 });
@@ -2723,7 +2729,8 @@ fn main() -> Result<()> {
                              if ($newCli) {{ Copy-Item -Force $newCli.FullName (Join-Path '{dir}' 'transfer-cli.exe') }}\n\
                              Remove-Item -Force '{zip}' -ErrorAction SilentlyContinue\n\
                              Remove-Item -Recurse -Force '{extract}' -ErrorAction SilentlyContinue\n\
-                             Start-Process -FilePath '{exe}'\n",
+                             Start-Process -FilePath '{exe}'\n\
+                             Remove-Item -Force $PSCommandPath -ErrorAction SilentlyContinue\n",
                             extract = extract_dir.to_string_lossy().replace('\'', "''"),
                             zip = zip_path.to_string_lossy().replace('\'', "''"),
                             exe = exe_path.to_string_lossy().replace('\'', "''"),
