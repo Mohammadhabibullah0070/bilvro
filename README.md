@@ -20,7 +20,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 | :---: | :---: | :---: |
 | [**Download ZIP (19.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
 
-[Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
+[Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
 
 </div>
 
@@ -40,8 +40,11 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 
 - **Any file, any size** — photos, videos, `.mkv`, `.zip`, PDFs, and whole folders stay intact and untouched.
 - **Same Wi-Fi or anywhere** — send locally at full Wi-Fi speed with no internet, or across different networks using a 6-digit code.
-- **Live progress you can actually read** — per-file progress bars, clear time remaining (`s` / `m` / `h`), and one-tap **Pause / Resume / Cancel**.
-- **Built for real-life interruptions** — if Wi-Fi drops, just reconnect and tap **Retry / Resume** without starting from scratch.
+- **Live progress you can actually read** — per-file progress bars, clear time remaining (`s` / `m` / `h`), and per-file **Pause / Resume / Skip** while other files keep sending.
+- **One-tap in-app updates** — checks GitHub Releases automatically (or via **Settings → Check for updates**) and upgrades in place on Windows and Android with zero unzipping.
+- **Searchable transfer history** — real filenames for LAN, Internet, and Browser `/send` transfers, filter pills (*All / Sent / Received / Failed*), and local date/time stamps.
+- **Built for real-life interruptions** — WakeLock/WifiLock background reliability, QUIC keep-alive, and **Retry / Resume** from verified chunks if Wi-Fi drops.
+- **Zero-copy Android storage** — receive and send large videos or nested folders straight to/from internal storage or your SD card without double-copying.
 - **Everyday conveniences** — share directly from Android Gallery (`Share → Bilvro`), send copied text or links in one tap, and set a custom device name.
 - **Private by design** — transfers are encrypted directly between devices with no accounts, no tracking, and no cloud storage.
 
@@ -78,6 +81,9 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 2. Tap the downloaded APK to install. If prompted, enable **Allow from this source**.
 3. Open **Bilvro** and allow the Wi-Fi / notification permissions. To pick where received files go, open **More → Save to → Change**.
 
+### Updating Bilvro
+Already on an older version? Open **Settings → Check for updates** (or wait for the automatic prompt) and tap **Update now**. Your settings, history, and paired devices stay intact.
+
 ---
 
 ## FAQ
@@ -90,6 +96,9 @@ No. Just open the app (or `/send` in a browser) and start sending.
 
 **Does it work on iPhone or Mac?**  
 Yes — use **[bilvro.vercel.app/send](https://bilvro.vercel.app/send)** in Safari, Chrome, or any modern browser to send and receive files with Windows or Android devices.
+
+**Does the 6-digit code expire during a large transfer?**  
+No. The 10-minute timer only applies to **connecting/pairing**. Once devices are paired, active transfers have no time limit.
 
 **What happens if a file already exists on the receiving device?**  
 By default, Bilvro keeps both files safely (adding `(1)` to the new file name). You can change this anytime in **Settings → Conflict policy** (*Keep Both*, *Skip Existing*, *Replace Existing*, or *Ask*).
@@ -112,11 +121,11 @@ Found a bug or have a feature idea? Open a [GitHub Issue](https://github.com/Moh
 <br />
 
 ### Architecture
-- **`crates/transfer-core`** — Shared Rust transfer engine: QUIC + TLS 1.3 LAN transport (`quinn` / `rustls`), framed TCP+TLS fallback, mDNS discovery (`mdns-sd`), SPAKE2 / QR pairing, chunked streaming with SQLite checkpoints, per-chunk & full-file BLAKE3 verification, and cross-network WebRTC/PeerJS/TURN support (`internet.rs`).
+- **`crates/transfer-core`** — Shared Rust transfer engine: QUIC + TLS 1.3 LAN transport (`quinn` / `rustls`), framed TCP+TLS fallback, mDNS discovery (`mdns-sd`), SPAKE2 / QR 6-digit pairing, chunked streaming with SQLite checkpoints, per-chunk & full-file BLAKE3 verification, cross-network WebRTC/PeerJS/TURN support (`internet.rs`), and GitHub Releases updater (`updater.rs`).
 - **`crates/platform`** — OS integration (file pickers, notifications, Credential Manager / DPAPI key storage on Windows).
 - **`crates/transfer-cli`** — Command-line client.
 - **`apps/app`** — Native desktop app (Rust + Slint UI).
-- **`apps/android`** — Native Android app (Rust + `cargo-ndk` + Slint `NativeActivity` + minimal Kotlin shim for SAF, Share Sheet, camera QR scanner, and foreground service).
+- **`apps/android`** — Native Android app (Rust + `cargo-ndk` + Slint `NativeActivity` + minimal Kotlin shim for SAF, Share Sheet, camera QR scanner, foreground service, and in-app APK updater via `UpdateFileProvider.kt`).
 - **`website`** — Static landing page and zero-install WebRTC `/send` client (hosted on Vercel).
 - **`turn-worker`** — Cloudflare Worker issuing short-lived Cloudflare Realtime TURN credentials (secrets live only in Worker env).
 
@@ -143,6 +152,6 @@ powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1
 
 <div align="center">
 
-Dual-licensed under **MIT / Apache-2.0** • [Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0) • [Issues](https://github.com/Mohammadhabibullah0070/bilvro/issues) • [Website](https://bilvro.vercel.app/)
+Dual-licensed under **MIT / Apache-2.0** • [Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases) • [Issues](https://github.com/Mohammadhabibullah0070/bilvro/issues) • [Website](https://bilvro.vercel.app/)
 
 </div>
