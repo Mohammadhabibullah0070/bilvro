@@ -2114,6 +2114,14 @@ fn main() -> Result<()> {
                 {
                     let _ = std::process::Command::new("explorer.exe").arg(&*dir).spawn();
                 }
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = std::process::Command::new("open").arg(&*dir).spawn();
+                }
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = std::process::Command::new("xdg-open").arg(&*dir).spawn();
+                }
             }
         });
     }
@@ -2621,132 +2629,145 @@ fn main() -> Result<()> {
                 let Some(ui) = weak.upgrade() else { return };
                 let info = pending.lock().ok().and_then(|g| g.clone());
                 let Some(info) = info else { return };
-                let Some(zip_url) = info.windows_zip_url else {
-                    ui.set_update_status("No Windows update package found in release.".into());
+                #[cfg(not(windows))]
+                {
+                    let url = info.html_url;
+                    #[cfg(target_os = "macos")]
+                    let _ = std::process::Command::new("open").arg(&url).spawn();
+                    #[cfg(target_os = "linux")]
+                    let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
+                    ui.set_update_status("Opened the latest release page in your browser.".into());
                     return;
-                };
-                ui.set_update_downloading(true);
-                ui.set_update_progress(0.0);
-                ui.set_update_status("Starting download...".into());
-                let w = weak.clone();
-                rt_h.spawn(async move {
-                    let temp_dir = std::env::temp_dir();
-                    let zip_path = temp_dir.join("bilvro-update.zip");
-                    let extract_dir = temp_dir.join("bilvro-update-extract");
-                    let script_path = temp_dir.join("bilvro-apply-update.ps1");
-                    let w_prog = w.clone();
-                    let dl = transfer_core::updater::download_file_with_progress(
-                        &zip_url,
-                        &zip_path,
-                        move |done, total| {
-                            let pct = if total > 0 {
-                                (done as f32) / (total as f32)
-                            } else {
-                                0.0
-                            };
-                            let status = if total > 0 {
-                                format!(
-                                    "Downloading update… {:.1} / {:.1} MB",
-                                    (done as f64) / (1024.0 * 1024.0),
-                                    (total as f64) / (1024.0 * 1024.0)
-                                )
-                            } else {
-                                format!(
-                                    "Downloading update… {:.1} MB",
-                                    (done as f64) / (1024.0 * 1024.0)
-                                )
-                            };
-                            let wp = w_prog.clone();
+                }
+                #[cfg(windows)]
+                {
+                    let Some(zip_url) = info.windows_zip_url else {
+                        ui.set_update_status("No Windows update package found in release.".into());
+                        return;
+                    };
+                    ui.set_update_downloading(true);
+                    ui.set_update_progress(0.0);
+                    ui.set_update_status("Starting download...".into());
+                    let w = weak.clone();
+                    rt_h.spawn(async move {
+                        let temp_dir = std::env::temp_dir();
+                        let zip_path = temp_dir.join("bilvro-update.zip");
+                        let extract_dir = temp_dir.join("bilvro-update-extract");
+                        let script_path = temp_dir.join("bilvro-apply-update.ps1");
+                        let w_prog = w.clone();
+                        let dl = transfer_core::updater::download_file_with_progress(
+                            &zip_url,
+                            &zip_path,
+                            move |done, total| {
+                                let pct = if total > 0 {
+                                    (done as f32) / (total as f32)
+                                } else {
+                                    0.0
+                                };
+                                let status = if total > 0 {
+                                    format!(
+                                        "Downloading update… {:.1} / {:.1} MB",
+                                        (done as f64) / (1024.0 * 1024.0),
+                                        (total as f64) / (1024.0 * 1024.0)
+                                    )
+                                } else {
+                                    format!(
+                                        "Downloading update… {:.1} MB",
+                                        (done as f64) / (1024.0 * 1024.0)
+                                    )
+                                };
+                                let wp = w_prog.clone();
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    if let Some(ui) = wp.upgrade() {
+                                        ui.set_update_progress(pct.clamp(0.0, 1.0));
+                                        ui.set_update_status(status.into());
+                                    }
+                                });
+                            },
+                        )
+                        .await;
+                        if let Err(err) = dl {
+                            let msg = format!("Update failed: {err}");
                             let _ = slint::invoke_from_event_loop(move || {
-                                if let Some(ui) = wp.upgrade() {
-                                    ui.set_update_progress(pct.clamp(0.0, 1.0));
-                                    ui.set_update_status(status.into());
+                                if let Some(ui) = w.upgrade() {
+                                    ui.set_update_downloading(false);
+                                    ui.set_update_status(msg.into());
                                 }
                             });
-                        },
-                    )
-                    .await;
-                    if let Err(err) = dl {
-                        let msg = format!("Update failed: {err}");
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(ui) = w.upgrade() {
-                                ui.set_update_downloading(false);
-                                ui.set_update_status(msg.into());
-                            }
-                        });
-                        return;
-                    }
-                    let Ok(exe_path) = std::env::current_exe() else {
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(ui) = w.upgrade() {
-                                ui.set_update_downloading(false);
-                                ui.set_update_status("Could not locate current executable.".into());
-                            }
-                        });
-                        return;
-                    };
-                    let Some(install_dir) = exe_path.parent() else {
-                        return;
-                    };
-                    let pid = std::process::id();
-                    let script = format!(
-                        "$ErrorActionPreference = 'Stop'\n\
-                         Wait-Process -Id {pid} -Timeout 15 -ErrorAction SilentlyContinue\n\
-                         Start-Sleep -Milliseconds 300\n\
-                         if (Test-Path '{extract}') {{ Remove-Item -Recurse -Force '{extract}' }}\n\
-                         Expand-Archive -Path '{zip}' -DestinationPath '{extract}' -Force\n\
-                         $newExe = Get-ChildItem -Path '{extract}' -Filter 'lan-transfer-app.exe' -Recurse | Select-Object -First 1\n\
-                         if ($newExe) {{ Copy-Item -Force $newExe.FullName '{exe}' }}\n\
-                         $newCli = Get-ChildItem -Path '{extract}' -Filter 'transfer-cli.exe' -Recurse | Select-Object -First 1\n\
-                         if ($newCli) {{ Copy-Item -Force $newCli.FullName (Join-Path '{dir}' 'transfer-cli.exe') }}\n\
-                         Remove-Item -Force '{zip}' -ErrorAction SilentlyContinue\n\
-                         Remove-Item -Recurse -Force '{extract}' -ErrorAction SilentlyContinue\n\
-                         Start-Process -FilePath '{exe}'\n",
-                        extract = extract_dir.to_string_lossy().replace('\'', "''"),
-                        zip = zip_path.to_string_lossy().replace('\'', "''"),
-                        exe = exe_path.to_string_lossy().replace('\'', "''"),
-                        dir = install_dir.to_string_lossy().replace('\'', "''"),
-                    );
-                    if let Err(err) = std::fs::write(&script_path, script) {
-                        let msg = format!("Could not prepare updater: {err}");
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(ui) = w.upgrade() {
-                                ui.set_update_downloading(false);
-                                ui.set_update_status(msg.into());
-                            }
-                        });
-                        return;
-                    }
-                    let w_restart = w.clone();
-                    let _ = slint::invoke_from_event_loop(move || {
-                        if let Some(ui) = w_restart.upgrade() {
-                            ui.set_update_status("Restarting to apply update…".into());
+                            return;
                         }
-                    });
-                    let spawned = std::process::Command::new("powershell")
-                        .args([
-                            "-NoProfile",
-                            "-ExecutionPolicy",
-                            "Bypass",
-                            "-WindowStyle",
-                            "Hidden",
-                            "-File",
-                        ])
-                        .arg(&script_path)
-                        .spawn();
-                    if let Err(err) = spawned {
-                        let msg = format!("Could not launch updater: {err}");
+                        let Ok(exe_path) = std::env::current_exe() else {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = w.upgrade() {
+                                    ui.set_update_downloading(false);
+                                    ui.set_update_status("Could not locate current executable.".into());
+                                }
+                            });
+                            return;
+                        };
+                        let Some(install_dir) = exe_path.parent() else {
+                            return;
+                        };
+                        let pid = std::process::id();
+                        let script = format!(
+                            "$ErrorActionPreference = 'Stop'\n\
+                             Wait-Process -Id {pid} -Timeout 15 -ErrorAction SilentlyContinue\n\
+                             Start-Sleep -Milliseconds 300\n\
+                             if (Test-Path '{extract}') {{ Remove-Item -Recurse -Force '{extract}' }}\n\
+                             Expand-Archive -Path '{zip}' -DestinationPath '{extract}' -Force\n\
+                             $newExe = Get-ChildItem -Path '{extract}' -Filter 'lan-transfer-app.exe' -Recurse | Select-Object -First 1\n\
+                             if ($newExe) {{ Copy-Item -Force $newExe.FullName '{exe}' }}\n\
+                             $newCli = Get-ChildItem -Path '{extract}' -Filter 'transfer-cli.exe' -Recurse | Select-Object -First 1\n\
+                             if ($newCli) {{ Copy-Item -Force $newCli.FullName (Join-Path '{dir}' 'transfer-cli.exe') }}\n\
+                             Remove-Item -Force '{zip}' -ErrorAction SilentlyContinue\n\
+                             Remove-Item -Recurse -Force '{extract}' -ErrorAction SilentlyContinue\n\
+                             Start-Process -FilePath '{exe}'\n",
+                            extract = extract_dir.to_string_lossy().replace('\'', "''"),
+                            zip = zip_path.to_string_lossy().replace('\'', "''"),
+                            exe = exe_path.to_string_lossy().replace('\'', "''"),
+                            dir = install_dir.to_string_lossy().replace('\'', "''"),
+                        );
+                        if let Err(err) = std::fs::write(&script_path, script) {
+                            let msg = format!("Could not prepare updater: {err}");
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = w.upgrade() {
+                                    ui.set_update_downloading(false);
+                                    ui.set_update_status(msg.into());
+                                }
+                            });
+                            return;
+                        }
+                        let w_restart = w.clone();
                         let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(ui) = w.upgrade() {
-                                ui.set_update_downloading(false);
-                                ui.set_update_status(msg.into());
+                            if let Some(ui) = w_restart.upgrade() {
+                                ui.set_update_status("Restarting to apply update…".into());
                             }
                         });
-                        return;
-                    }
-                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-                    std::process::exit(0);
-                });
+                        let spawned = std::process::Command::new("powershell")
+                            .args([
+                                "-NoProfile",
+                                "-ExecutionPolicy",
+                                "Bypass",
+                                "-WindowStyle",
+                                "Hidden",
+                                "-File",
+                            ])
+                            .arg(&script_path)
+                            .spawn();
+                        if let Err(err) = spawned {
+                            let msg = format!("Could not launch updater: {err}");
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = w.upgrade() {
+                                    ui.set_update_downloading(false);
+                                    ui.set_update_status(msg.into());
+                                }
+                            });
+                            return;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                        std::process::exit(0);
+                    });
+                }
             });
         }
 

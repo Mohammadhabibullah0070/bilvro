@@ -53,7 +53,7 @@ jobs:
             <key>CFBundleIdentifier</key><string>com.bilvro.app</string>
             <key>CFBundleName</key><string>Bilvro</string>
             <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleShortVersionString</key><string>0.5.0</string>
             <key>NSLocalNetworkUsageDescription</key><string>Bilvro discovers nearby devices and transfers files directly over your local Wi-Fi or Ethernet network.</string>
             <key>NSBonjourServices</key><array><string>_bilvro._tcp</string><string>_bilvro._udp</string></array>
           </dict>
