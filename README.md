@@ -4,7 +4,7 @@
 
 # Bilvro
 
-**Fast, private file sharing between your Windows PC, Android phone, and browser.**
+**Fast, private file sharing between your Windows PC, Android phone,macOS,Linux and browser.**
 
 No accounts. No ads. No cloud uploads. Just pick a file and send.
 
