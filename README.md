@@ -8,9 +8,9 @@
 
 No accounts. No ads. No cloud uploads. Just pick a file and send.
 
-[![Version](https://img.shields.io/badge/version-v0.1.0-0f766e?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0)
+[![Version](https://img.shields.io/badge/version-v0.5.0-0f766e?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%20%7C%20Browser-2563eb?style=flat-square)](https://bilvro.vercel.app/)
-[![Price](https://img.shields.io/badge/price-Free-15803d?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0)
+[![Price](https://img.shields.io/badge/price-Free-15803d?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0)
 [![Account](https://img.shields.io/badge/account-Not%20required-64748b?style=flat-square)](https://bilvro.vercel.app/)
 [![Privacy](https://img.shields.io/badge/transfer-Encrypted%20P2P-0f766e?style=flat-square)](#faq)
 
@@ -18,9 +18,9 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 
 | Windows (64-bit) | Android (arm64) | No Install Needed |
 | :---: | :---: | :---: |
-| [**Download ZIP (19.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.4 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
+| [**Download ZIP (19.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-windows-x64.zip)<br /><sub>Windows 10 / 11 • Portable</sub> | [**Download APK (37.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-android-arm64.apk)<br /><sub>Android 8+ • arm64-v8a</sub> | [**Open Web Send**](https://bilvro.vercel.app/send)<br /><sub>Works on any device & browser</sub> |
 
-[Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
+[Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
 
 </div>
 
@@ -69,12 +69,12 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 ## How to install
 
 ### Windows (`Bilvro-windows-x64.zip`)
-1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-windows-x64.zip)** (19.6 MB).
+1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-windows-x64.zip)** (19.7 MB).
 2. Right-click the ZIP → **Extract All…**, then double-click `lan-transfer-app.exe`.
 3. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** (this release isn't code-signed yet).
 
 ### Android (`Bilvro-android-arm64.apk`)
-1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.1.0/Bilvro-android-arm64.apk)** (37.4 MB).
+1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.0/Bilvro-android-arm64.apk)** (37.7 MB).
 2. Tap the downloaded APK to install. If prompted, enable **Allow from this source**.
 3. Open **Bilvro** and allow the Wi-Fi / notification permissions. To pick where received files go, open **More → Save to → Change**.
 
@@ -143,6 +143,6 @@ powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1
 
 <div align="center">
 
-Dual-licensed under **MIT / Apache-2.0** • [Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.1.0) • [Issues](https://github.com/Mohammadhabibullah0070/bilvro/issues) • [Website](https://bilvro.vercel.app/)
+Dual-licensed under **MIT / Apache-2.0** • [Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.0) • [Issues](https://github.com/Mohammadhabibullah0070/bilvro/issues) • [Website](https://bilvro.vercel.app/)
 
 </div>
