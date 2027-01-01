@@ -87,6 +87,21 @@ mod jni_bridge {
         let _ = STATUS_TX.set(tx);
     }
 
+    pub fn set_keep_screen_on(enabled: bool) {
+        let Some(ctx) = ANDROID_CTX.get() else {
+            return;
+        };
+        let Ok(mut env) = ctx.vm.attach_current_thread() else {
+            return;
+        };
+        let _ = env.call_method(
+            ctx.activity.as_obj(),
+            "setKeepScreenOn",
+            "(Z)V",
+            &[JValue::Bool(u8::from(enabled))],
+        );
+    }
+
     pub fn set_update_sender(tx: mpsc::UnboundedSender<(i32, String, bool)>) {
         let _ = UPDATE_TX.set(tx);
     }
@@ -3136,6 +3151,23 @@ fn android_main(app: slint::android::AndroidApp) {
                 }
                 conn.close(0u32.into(), b"done");
             });
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        ui.on_keep_screen_on_changed(move |enabled| {
+            jni_bridge::set_keep_screen_on(enabled);
+            if let Some(ui) = weak.upgrade() {
+                ui.set_toast_is_error(false);
+                ui.set_toast_text(
+                    if enabled {
+                        "Screen will stay on while Bilvro is open"
+                    } else {
+                        "Screen timeout restored to normal"
+                    }
+                    .into(),
+                );
+            }
         });
     }
     {

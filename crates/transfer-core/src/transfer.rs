@@ -41,15 +41,37 @@ pub struct BatchSummary {
 
 /// Stream a file's full-file BLAKE3 digest without loading it into memory.
 pub async fn hash_file_blake3(path: &Path) -> Result<[u8; 32]> {
+    hash_file_blake3_with_progress(path, |_, _| {}).await
+}
+
+/// Stream a file's full-file BLAKE3 digest, invoking `on_progress(bytes_hashed, total_bytes)` as chunks are read.
+pub async fn hash_file_blake3_with_progress<F>(
+    path: &Path,
+    mut on_progress: F,
+) -> Result<[u8; 32]>
+where
+    F: FnMut(u64, u64),
+{
     let mut file = File::open(path).await?;
+    let total = file.metadata().await.map(|m| m.len()).unwrap_or(0);
     let mut hasher = blake3::Hasher::new();
     let mut buf = vec![0u8; DEFAULT_CHUNK_SIZE];
+    let mut done: u64 = 0;
+    let mut last_pct: i32 = -1;
     loop {
         let n = file.read(&mut buf).await?;
         if n == 0 {
             break;
         }
         hasher.update(&buf[..n]);
+        done = done.saturating_add(n as u64);
+        if total > 0 {
+            let pct = ((done.saturating_mul(100)) / total) as i32;
+            if pct != last_pct {
+                last_pct = pct;
+                on_progress(done, total);
+            }
+        }
     }
     Ok(*hasher.finalize().as_bytes())
 }
@@ -1396,8 +1418,19 @@ where
                 let actual_full = if can_stream_hash && next_hash_offset == file_size {
                     *file_hasher.finalize().as_bytes()
                 } else {
-                    reporter.emit(TransferState::Verifying, &rel_display, true);
-                    hash_file_blake3(&part_path).await?
+                    reporter.emit(TransferState::Verifying, &format!("{rel_display} (Verifying 0%)"), true);
+                    let rep_ref = &mut reporter;
+                    let rel_ref = &rel_display;
+                    hash_file_blake3_with_progress(&part_path, |done, total| {
+                        let pct = if total > 0 {
+                            ((done.saturating_mul(100)) / total).min(100)
+                        } else {
+                            0
+                        };
+                        let label = format!("{rel_ref} (Verifying {pct}%)");
+                        rep_ref.emit(TransferState::Verifying, &label, true);
+                    })
+                    .await?
                 };
                 if actual_full != file_blake3 {
                     store.set_entry_state(&transfer_id, entry_id, "failed", Some(&actual_full))?;

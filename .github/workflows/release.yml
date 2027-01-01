@@ -19,7 +19,7 @@ jobs:
     name: Linux (x86_64 release tar.gz)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Install Linux GUI dependencies for Slint & rfd
@@ -39,7 +39,7 @@ jobs:
           chmod +x dist/bilvro-linux-x64/bilvro dist/bilvro-linux-x64/transfer-cli
           tar -czf dist/Bilvro-linux-x64.tar.gz -C dist bilvro-linux-x64
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Bilvro-linux-x64
           path: dist/Bilvro-linux-x64.tar.gz
@@ -54,7 +54,7 @@ jobs:
     name: macOS (Apple Silicon arm64 DMG)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin
@@ -87,7 +87,7 @@ jobs:
           EOF
           hdiutil create -volname "Bilvro" -srcfolder "dist/Bilvro.app" -ov -format UDZO "dist/Bilvro-macos-arm64.dmg"
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: Bilvro-macos-arm64
           path: dist/Bilvro-macos-arm64.dmg

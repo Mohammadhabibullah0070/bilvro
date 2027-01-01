@@ -34,11 +34,12 @@ export component MainWindow inherits Window {
     in-out property <string> device-name-draft: "";
     in property <string> device-fingerprint: "initializing...";
     in property <string> listen-addr: "starting...";
-    in property <string> app-version: "0.5.4";
+    in property <string> app-version: "0.5.5";
     in-out property <string> dest-dir: "";
     in-out property <int> conflict-index: 1; // 0=Ask, 1=Keep Both, 2=Skip, 3=Replace
     in-out property <int> visibility-index: 0; // 0=Everyone nearby, 1=Trusted only, 2=Hidden
     in property <bool> show-battery-opt: false;
+    in-out property <bool> keep-screen-on: false;
 
     // Live discovery (real mDNS)
     in property <string> discovery-state: "ready"; // ready|searching|empty
@@ -125,6 +126,7 @@ export component MainWindow inherits Window {
     callback retry-transfer(string /* id */);
     callback add-clipboard-clicked();
     callback request-battery-opt-clicked();
+    callback keep-screen-on-changed(bool);
     callback clear-finished-transfers();
     callback dismiss-transfer(string /* id */);
     callback refresh-history-clicked();
@@ -1359,6 +1361,19 @@ export component MainWindow inherits Window {
                                     spacing: 10px;
                                     Text { text: "Background transfers"; color: Tokens.text-secondary; font-size: Tokens.font-small; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; wrap: word-wrap; }
                                     PillButton { compact: true; icon: "shield"; label: "Allow"; clicked => { root.request-battery-opt-clicked(); } }
+                                }
+                                if root.show-battery-opt: HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Keep screen on"; color: Tokens.text-secondary; font-size: Tokens.font-small; horizontal-stretch: 1; min-width: 0px; vertical-alignment: center; wrap: word-wrap; }
+                                    PillButton {
+                                        compact: true;
+                                        variant: root.keep-screen-on ? "primary" : "secondary";
+                                        label: root.keep-screen-on ? "On" : "Off";
+                                        clicked => {
+                                            root.keep-screen-on = !root.keep-screen-on;
+                                            root.keep-screen-on-changed(root.keep-screen-on);
+                                        }
+                                    }
                                 }
                                 if !root.is-compact: HorizontalLayout {
                                     spacing: 10px;
