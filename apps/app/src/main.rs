@@ -214,6 +214,15 @@ fn update_transfer_model(
                     let meta = match f.state.as_str() {
                         "done" => format!("Done • {}", format_bytes(f.bytes_total)),
                         "skipped" => format!("Skipped • {}", format_bytes(f.bytes_total)),
+                        "paused" => {
+                            let left = f.bytes_total.saturating_sub(f.bytes_done);
+                            format!(
+                                "Paused • {} / {} ({} left)",
+                                format_bytes(f.bytes_done),
+                                format_bytes(f.bytes_total),
+                                format_bytes(left)
+                            )
+                        }
                         "active" => {
                             let left = f.bytes_total.saturating_sub(f.bytes_done);
                             format!(

@@ -1120,6 +1120,9 @@ where
                     }
                 }
                 chunks_resumed = chunks_resumed.saturating_add(verified_chunks.len() as u64);
+                let mut can_stream_hash = verified_chunks.is_empty();
+                let mut next_hash_offset: u64 = 0;
+                let mut file_hasher = blake3::Hasher::new();
 
                 write_frame(
                     send,
@@ -1155,6 +1158,15 @@ where
                             })?;
                             let ok = *blake3::hash(&cbuf).as_bytes() == chunk_blake3;
                             if ok {
+                                if can_stream_hash {
+                                    if offset == next_hash_offset {
+                                        file_hasher.update(&cbuf);
+                                        next_hash_offset =
+                                            next_hash_offset.saturating_add(u64::from(length));
+                                    } else {
+                                        can_stream_hash = false;
+                                    }
+                                }
                                 part_file.seek(SeekFrom::Start(offset)).await?;
                                 part_file.write_all(&cbuf).await?;
                                 pending_chunks.push((chunk_index, offset, length, chunk_blake3));
@@ -1381,7 +1393,12 @@ where
                 }
                 drop(part_file);
 
-                let actual_full = hash_file_blake3(&part_path).await?;
+                let actual_full = if can_stream_hash && next_hash_offset == file_size {
+                    *file_hasher.finalize().as_bytes()
+                } else {
+                    reporter.emit(TransferState::Verifying, &rel_display, true);
+                    hash_file_blake3(&part_path).await?
+                };
                 if actual_full != file_blake3 {
                     store.set_entry_state(&transfer_id, entry_id, "failed", Some(&actual_full))?;
                     write_frame(
@@ -1688,6 +1705,9 @@ pub async fn recv_file_quic(
         }
     }
     let resumed_count = verified_chunks.len() as u64;
+    let mut can_stream_hash = verified_chunks.is_empty();
+    let mut next_hash_offset: u64 = 0;
+    let mut file_hasher = blake3::Hasher::new();
 
     write_frame(
         &mut send,
@@ -1721,6 +1741,15 @@ pub async fn recv_file_quic(
                 let actual = *blake3::hash(&buf).as_bytes();
                 let ok = actual == chunk_blake3;
                 if ok {
+                    if can_stream_hash {
+                        if offset == next_hash_offset {
+                            file_hasher.update(&buf);
+                            next_hash_offset =
+                                next_hash_offset.saturating_add(u64::from(length));
+                        } else {
+                            can_stream_hash = false;
+                        }
+                    }
                     part_file.seek(SeekFrom::Start(offset)).await?;
                     part_file.write_all(&buf).await?;
                     pending_chunks.push((chunk_index, offset, length, chunk_blake3));
@@ -1766,7 +1795,11 @@ pub async fn recv_file_quic(
     }
     drop(part_file);
 
-    let actual_full = hash_file_blake3(&part_path).await?;
+    let actual_full = if can_stream_hash && next_hash_offset == file_size {
+        *file_hasher.finalize().as_bytes()
+    } else {
+        hash_file_blake3(&part_path).await?
+    };
     if actual_full != file_blake3 {
         store.set_state(&transfer_id, "failed")?;
         write_frame(

@@ -1,7 +1,7 @@
-{
-  "version": "0.5.3",
-  "notes": "- Styled conflict dialog in Browser /send (replaced native popup)\n- BLAKE3 integrity verification for in-app updates\n- Low-disk-space check added for macOS & Linux\n- One-command release automation script\n- Zero compiler warnings across core & apps",
-  "html_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.3",
-  "apk_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.3/Bilvro-android-arm64.apk",
-  "windows_zip_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.3/Bilvro-windows-x64.zip"
+﻿{
+    "version":  "0.5.4",
+    "notes":  "- Instant completion on large files (streaming BLAKE3 hashing, zero 13 GB disk re-read)\n- Shows Verifying status when a resumed transfer checks existing chunks\n- Fixed Paused file-row status label on Windows and Android\n- Windows binary named Bilvro.exe",
+    "html_url":  "https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.4",
+    "apk_url":  "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.4/Bilvro-android-arm64.apk",
+    "windows_zip_url":  "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.4/Bilvro-windows-x64.zip"
 }
