@@ -64,7 +64,7 @@ if (-not $SkipWindows) {
     Start-Sleep -Milliseconds 600
     $winDir = Join-Path $RepoRoot "dist\bilvro-windows-x64"
     New-Item -ItemType Directory -Force -Path $winDir | Out-Null
-    Copy-Item -Force "target\release\lan-transfer-app.exe" "$winDir\lan-transfer-app.exe"
+    Copy-Item -Force "target\release\lan-transfer-app.exe" "$winDir\Bilvro.exe"
     if (Test-Path "target\release\transfer-cli.exe") {
         Copy-Item -Force "target\release\transfer-cli.exe" "$winDir\transfer-cli.exe"
     }

@@ -73,7 +73,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 
 ### Windows (`Bilvro-windows-x64.zip`)
 1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.3/Bilvro-windows-x64.zip)** (19.7 MB).
-2. Right-click the ZIP → **Extract All…**, then double-click `lan-transfer-app.exe`.
+2. Right-click the ZIP → **Extract All…**, then double-click `Bilvro.exe`.
 3. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** (this release isn't code-signed yet).
 
 ### Android (`Bilvro-android-arm64.apk`)
