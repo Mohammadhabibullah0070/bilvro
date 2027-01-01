@@ -30,7 +30,7 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.12.0/dist/blake3.umd.min.js" defer></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="send.js?v=12" defer></script>
+  <script src="send.js?v=13" defer></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function () {
@@ -325,10 +325,10 @@
     </div>
   </div>
 
-  <!-- Cancel confirmation modal -->
+  <!-- Confirmation modal (used for cancel transfer & duplicate file conflicts) -->
   <div id="confirm-modal" class="modal-backdrop" hidden>
     <div class="card modal-card">
-      <h3 style="margin-bottom:8px;">Cancel this transfer?</h3>
+      <h3 id="confirm-title" style="margin-bottom:8px;">Cancel this transfer?</h3>
       <p id="confirm-body" class="muted-small"></p>
       <div class="btn-row" style="justify-content:flex-end;">
         <button id="confirm-keep" class="pill-btn" type="button">Keep going</button>

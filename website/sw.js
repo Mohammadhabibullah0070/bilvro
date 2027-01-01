@@ -1,10 +1,10 @@
 // Bilvro Web PWA Service Worker (network-first so updates always apply immediately)
-const CACHE_NAME = "bilvro-web-v1";
+const CACHE_NAME = "bilvro-web-v2";
 const APP_SHELL = [
   "/send",
   "/tokens.css",
   "/styles.css?v=2",
-  "/send.js?v=12",
+  "/send.js?v=13",
   "/favicon.png",
   "/manifest.webmanifest"
 ];

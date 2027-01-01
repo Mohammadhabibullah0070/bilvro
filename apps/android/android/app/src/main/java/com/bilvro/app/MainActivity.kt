@@ -63,6 +63,7 @@ class MainActivity : NativeActivity() {
     private external fun nativeOnQrScanned(rawPayload: String)
     private external fun nativeOnStatusMessage(message: String)
     private external fun nativeOnUpdateProgress(percent: Int, status: String, done: Boolean)
+    private external fun nativeVerifyUpdateFile(path: String, expectedBlake3: String): Boolean
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1007,7 +1008,7 @@ class MainActivity : NativeActivity() {
     }
 
     @Suppress("unused")
-    fun downloadAndInstallUpdate(url: String) {
+    fun downloadAndInstallUpdate(url: String, expectedBlake3: String) {
         Thread {
             try {
                 nativeOnUpdateProgress(0, "Starting download...", false)
@@ -1072,6 +1073,13 @@ class MainActivity : NativeActivity() {
 
                 if (downloaded <= 0L) {
                     throw IllegalStateException("Downloaded file was empty")
+                }
+                if (expectedBlake3.isNotBlank()) {
+                    nativeOnUpdateProgress(99, "Verifying update…", false)
+                    if (!nativeVerifyUpdateFile(partFile.absolutePath, expectedBlake3)) {
+                        partFile.delete()
+                        throw IllegalStateException("Integrity check failed — please try again")
+                    }
                 }
                 if (finalFile.exists()) finalFile.delete()
                 if (!partFile.renameTo(finalFile)) {

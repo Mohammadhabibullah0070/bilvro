@@ -91,7 +91,7 @@ mod jni_bridge {
         let _ = UPDATE_TX.set(tx);
     }
 
-    pub fn download_and_install_update(url: &str) {
+    pub fn download_and_install_update(url: &str, expected_blake3: &str) {
         let Some(ctx) = ANDROID_CTX.get() else {
             return;
         };
@@ -101,11 +101,14 @@ mod jni_bridge {
         let Ok(jurl) = env.new_string(url) else {
             return;
         };
+        let Ok(jhash) = env.new_string(expected_blake3) else {
+            return;
+        };
         let _ = env.call_method(
             ctx.activity.as_obj(),
             "downloadAndInstallUpdate",
-            "(Ljava/lang/String;)V",
-            &[JValue::Object(&jurl)],
+            "(Ljava/lang/String;Ljava/lang/String;)V",
+            &[JValue::Object(&jurl), JValue::Object(&jhash)],
         );
     }
 
@@ -427,6 +430,46 @@ mod jni_bridge {
         let s: String = env.get_string(&status).map(Into::into).unwrap_or_default();
         if let Some(tx) = UPDATE_TX.get() {
             let _ = tx.send((percent, s, done != 0));
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_com_bilvro_app_MainActivity_nativeVerifyUpdateFile(
+        mut env: JNIEnv,
+        _class: JObject,
+        path: JString,
+        expected_blake3: JString,
+    ) -> jni::sys::jboolean {
+        let Ok(path_str) = env.get_string(&path).map(String::from) else {
+            return 0;
+        };
+        let Ok(expected) = env
+            .get_string(&expected_blake3)
+            .map(|s| String::from(s).trim().to_ascii_lowercase())
+        else {
+            return 0;
+        };
+        if expected.is_empty() {
+            return 1;
+        }
+        let Ok(mut file) = std::fs::File::open(&path_str) else {
+            return 0;
+        };
+        let mut hasher = transfer_core::blake3_hasher();
+        let mut buf = vec![0u8; 256 * 1024];
+        loop {
+            match std::io::Read::read(&mut file, &mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    hasher.update(&buf[..n]);
+                }
+                Err(_) => return 0,
+            }
+        }
+        if hasher.finalize().to_hex().as_str() == expected {
+            1
+        } else {
+            0
         }
     }
 }
@@ -3206,10 +3249,11 @@ fn android_main(app: slint::android::AndroidApp) {
                     ui.set_update_status("No APK found in latest release.".into());
                     return;
                 };
+                let expected_hash = info.apk_blake3.unwrap_or_default();
                 ui.set_update_downloading(true);
                 ui.set_update_progress(0.0);
                 ui.set_update_status("Starting download...".into());
-                jni_bridge::download_and_install_update(&url);
+                jni_bridge::download_and_install_update(&url, &expected_hash);
             });
         }
 

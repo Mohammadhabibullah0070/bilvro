@@ -28,7 +28,11 @@ pub struct UpdateInfo {
     #[serde(default)]
     pub apk_url: Option<String>,
     #[serde(default)]
+    pub apk_blake3: Option<String>,
+    #[serde(default)]
     pub windows_zip_url: Option<String>,
+    #[serde(default)]
+    pub windows_zip_blake3: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -174,8 +178,42 @@ pub async fn check_latest_update(current_version: &str) -> Result<Option<UpdateI
         notes: format_release_notes(release.body.as_deref()),
         html_url: release.html_url,
         apk_url,
+        apk_blake3: None,
         windows_zip_url,
+        windows_zip_blake3: None,
     }))
+}
+
+/// Verify a downloaded update file against an expected lowercase hex BLAKE3 digest.
+pub async fn verify_file_blake3(path: &Path, expected_hex: &str) -> Result<()> {
+    let expected = expected_hex.trim().to_ascii_lowercase();
+    if expected.is_empty() {
+        return Ok(());
+    }
+    let path_owned = path.to_path_buf();
+    let actual = tokio::task::spawn_blocking(move || -> Result<String> {
+        use std::io::Read;
+        let mut file = std::fs::File::open(&path_owned)?;
+        let mut hasher = blake3::Hasher::new();
+        let mut buf = vec![0u8; 256 * 1024];
+        loop {
+            let n = file.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+        Ok(hasher.finalize().to_hex().to_string())
+    })
+    .await
+    .map_err(|e| CoreError::Protocol(format!("checksum task failed: {e}")))??;
+
+    if actual != expected {
+        return Err(CoreError::IntegrityMismatch(
+            "Update file failed integrity check — please try again.".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// Download a release asset to `dest`, invoking `on_progress(downloaded, total)` periodically.

@@ -32,3 +32,8 @@ pub const DEFAULT_CHUNK_SIZE: usize = 4 * 1024 * 1024;
 
 /// Maximum allowed control frame payload size (4 MiB).
 pub const MAX_FRAME_PAYLOAD_LEN: usize = 4 * 1024 * 1024;
+
+/// Return a fresh BLAKE3 streaming hasher without requiring callers to depend on `blake3` directly.
+pub fn blake3_hasher() -> blake3::Hasher {
+    blake3::Hasher::new()
+}

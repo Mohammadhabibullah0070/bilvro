@@ -436,8 +436,26 @@ fn available_disk_bytes(path: &std::path::Path) -> Option<u64> {
 }
 
 #[cfg(not(windows))]
-fn available_disk_bytes(_path: &std::path::Path) -> Option<u64> {
-    None
+fn available_disk_bytes(path: &std::path::Path) -> Option<u64> {
+    let target = if path.exists() {
+        path
+    } else {
+        path.parent().filter(|p| p.exists()).unwrap_or(std::path::Path::new("/"))
+    };
+    let out = std::process::Command::new("df")
+        .args(["-k"])
+        .arg(target)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let data_line = text.lines().skip(1).find(|l| !l.trim().is_empty())?;
+    let cols: Vec<&str> = data_line.split_whitespace().collect();
+    // Standard POSIX `df -k` columns: Filesystem 1024-blocks Used Available Capacity Mounted
+    let avail_kb = cols.get(3)?.parse::<u64>().ok()?;
+    Some(avail_kb.saturating_mul(1024))
 }
 
 fn friendly_send_error(msg: &str) -> String {
@@ -2653,6 +2671,7 @@ fn main() -> Result<()> {
                         ui.set_update_status("No Windows update package found in release.".into());
                         return;
                     };
+                    let expected_blake3 = info.windows_zip_blake3;
                     ui.set_update_downloading(true);
                     ui.set_update_progress(0.0);
                     ui.set_update_status("Starting download...".into());
@@ -2704,6 +2723,23 @@ fn main() -> Result<()> {
                             });
                             return;
                         }
+                        if let Some(expected) = expected_blake3.as_deref()
+                            && !expected.trim().is_empty()
+                        {
+                            if let Err(err) =
+                                transfer_core::updater::verify_file_blake3(&zip_path, expected).await
+                            {
+                                let _ = std::fs::remove_file(&zip_path);
+                                let msg = format!("Update blocked: {err}");
+                                let _ = slint::invoke_from_event_loop(move || {
+                                    if let Some(ui) = w.upgrade() {
+                                        ui.set_update_downloading(false);
+                                        ui.set_update_status(msg.into());
+                                    }
+                                });
+                                return;
+                            }
+                        }
                         let Ok(exe_path) = std::env::current_exe() else {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(ui) = w.upgrade() {
@@ -2723,7 +2759,7 @@ fn main() -> Result<()> {
                              Start-Sleep -Milliseconds 300\n\
                              if (Test-Path '{extract}') {{ Remove-Item -Recurse -Force '{extract}' }}\n\
                              Expand-Archive -Path '{zip}' -DestinationPath '{extract}' -Force\n\
-                             $newExe = Get-ChildItem -Path '{extract}' -Filter 'lan-transfer-app.exe' -Recurse | Select-Object -First 1\n\
+                             $newExe = Get-ChildItem -Path '{extract}' -Include 'Bilvro.exe','lan-transfer-app.exe' -File -Recurse | Select-Object -First 1\n\
                              if ($newExe) {{ Copy-Item -Force $newExe.FullName '{exe}' }}\n\
                              $newCli = Get-ChildItem -Path '{extract}' -Filter 'transfer-cli.exe' -Recurse | Select-Object -First 1\n\
                              if ($newCli) {{ Copy-Item -Force $newCli.FullName (Join-Path '{dir}' 'transfer-cli.exe') }}\n\

@@ -1,7 +1,7 @@
 {
-  "version": "0.5.2",
-  "notes": "- Much faster LAN & Wi-Fi transfer speeds (batched SQLite checkpoints)\n- Reuses a single receive buffer instead of allocating 4 MiB per chunk\n- Removed redundant per-chunk disk flushes on Android\n- 100% compatible with existing v0.5.x devices",
-  "html_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.2",
-  "apk_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-android-arm64.apk",
-  "windows_zip_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-windows-x64.zip"
+  "version": "0.5.3",
+  "notes": "- Styled conflict dialog in Browser /send (replaced native popup)\n- BLAKE3 integrity verification for in-app updates\n- Low-disk-space check added for macOS & Linux\n- One-command release automation script\n- Zero compiler warnings across core & apps",
+  "html_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.3",
+  "apk_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.3/Bilvro-android-arm64.apk",
+  "windows_zip_url": "https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.3/Bilvro-windows-x64.zip"
 }

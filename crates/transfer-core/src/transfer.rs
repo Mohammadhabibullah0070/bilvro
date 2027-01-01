@@ -1245,7 +1245,6 @@ where
                                             pending_bytes,
                                         );
                                         pending_chunks.clear();
-                                        pending_bytes = 0;
                                     }
                                     let _ = write_frame(
                                         send,
@@ -1305,7 +1304,6 @@ where
                                         pending_bytes,
                                     );
                                     pending_chunks.clear();
-                                    pending_bytes = 0;
                                 }
                                 let prev_done = reporter.files.get(didx).map(|f| f.bytes_done).unwrap_or(0);
                                 reporter.update_file(didx, prev_done, "paused");

@@ -152,9 +152,28 @@
   const trustedEmpty = document.getElementById("trusted-empty");
   const trustedList = document.getElementById("trusted-list");
   const confirmModal = document.getElementById("confirm-modal");
+  const confirmTitle = document.getElementById("confirm-title");
   const confirmBody = document.getElementById("confirm-body");
   const confirmKeep = document.getElementById("confirm-keep");
   const confirmCancel = document.getElementById("confirm-cancel");
+  let pendingConfirmResolve = null;
+
+  const askConfirmModal = ({ title, body, okLabel = "Confirm", cancelLabel = "Cancel", okDanger = false }) => {
+    if (pendingConfirmResolve) {
+      pendingConfirmResolve(false);
+      pendingConfirmResolve = null;
+    }
+    if (confirmTitle) confirmTitle.textContent = title;
+    confirmBody.textContent = body;
+    confirmKeep.textContent = cancelLabel;
+    confirmCancel.textContent = okLabel;
+    confirmCancel.classList.toggle("danger", okDanger);
+    confirmCancel.classList.toggle("primary", !okDanger);
+    confirmModal.hidden = false;
+    return new Promise((resolve) => {
+      pendingConfirmResolve = resolve;
+    });
+  };
   const openScannerBtn = document.getElementById("open-scanner-btn");
   const closeScannerBtn = document.getElementById("close-scanner-btn");
   const qrScanModal = document.getElementById("qr-scan-modal");
@@ -625,9 +644,13 @@
     if (conflictPolicy === "ask") {
       if (batchConflictChoice === "replace") return { action: "save", name: safeName, key };
       if (batchConflictChoice !== "keep") {
-        const ok = window.confirm(
-          `"${key}" already exists.\nClick OK to replace (applies to this batch), or Cancel to keep both.`
-        );
+        const ok = await askConfirmModal({
+          title: "File already exists",
+          body: `"${key}" is already in the save folder. Choose what to do for this batch:`,
+          okLabel: "Replace",
+          cancelLabel: "Keep both",
+          okDanger: false,
+        });
         batchConflictChoice = ok ? "replace" : "keep";
         if (ok) return { action: "save", name: safeName, key };
       }
@@ -676,7 +699,12 @@
     });
     row.querySelector(".cancel-btn").addEventListener("click", () => {
       pendingCancelTarget = { id, side, name };
+      if (confirmTitle) confirmTitle.textContent = "Cancel this transfer?";
       confirmBody.textContent = `Stop transferring "${name}"?`;
+      confirmKeep.textContent = "Keep going";
+      confirmCancel.textContent = "Cancel transfer";
+      confirmCancel.classList.add("danger");
+      confirmCancel.classList.remove("primary");
       confirmModal.hidden = false;
     });
     progressList.prepend(row);
@@ -812,10 +840,24 @@
   };
 
   confirmKeep.addEventListener("click", () => {
+    if (pendingConfirmResolve) {
+      const r = pendingConfirmResolve;
+      pendingConfirmResolve = null;
+      confirmModal.hidden = true;
+      r(false);
+      return;
+    }
     pendingCancelTarget = null;
     confirmModal.hidden = true;
   });
   confirmCancel.addEventListener("click", () => {
+    if (pendingConfirmResolve) {
+      const r = pendingConfirmResolve;
+      pendingConfirmResolve = null;
+      confirmModal.hidden = true;
+      r(true);
+      return;
+    }
     if (pendingCancelTarget) {
       const { id, side, name } = pendingCancelTarget;
       pendingCancelTarget = null;
@@ -1839,6 +1881,13 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
     if (!confirmModal.hidden) {
+      if (pendingConfirmResolve) {
+        const r = pendingConfirmResolve;
+        pendingConfirmResolve = null;
+        confirmModal.hidden = true;
+        r(false);
+        return;
+      }
       pendingCancelTarget = null;
       confirmModal.hidden = true;
     } else if (!qrScanModal.hidden) {
