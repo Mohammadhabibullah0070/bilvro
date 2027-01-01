@@ -8,9 +8,9 @@
 
 No accounts. No ads. No cloud uploads. Just pick a file and send.
 
-[![Version](https://img.shields.io/badge/version-v0.5.1-0f766e?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.1)
+[![Version](https://img.shields.io/badge/version-v0.5.2-0f766e?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.2)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Android%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS%20PWA-2563eb?style=flat-square)](https://bilvro.vercel.app/)
-[![Price](https://img.shields.io/badge/price-Free-15803d?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.1)
+[![Price](https://img.shields.io/badge/price-Free-15803d?style=flat-square)](https://github.com/Mohammadhabibullah0070/bilvro/releases/tag/v0.5.2)
 [![Account](https://img.shields.io/badge/account-Not%20required-64748b?style=flat-square)](https://bilvro.vercel.app/)
 [![Privacy](https://img.shields.io/badge/transfer-Encrypted%20P2P-0f766e?style=flat-square)](#faq)
 
@@ -18,7 +18,7 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 
 | Windows (64-bit) | Android (arm64) | macOS (Apple Silicon) | Linux (x64) | iPhone / iPad (PWA) |
 | :---: | :---: | :---: | :---: | :---: |
-| [**ZIP (19.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-windows-x64.zip)<br /><sub>Windows 10/11</sub> | [**APK (37.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-android-arm64.apk)<br /><sub>Android 8+</sub> | [**DMG (17.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-macos-arm64.dmg)<br /><sub>M1–M4 Mac</sub> | [**TAR.GZ (25.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-linux-x64.tar.gz)<br /><sub>64-bit Linux</sub> | [**Open Web App**](https://bilvro.vercel.app/send)<br /><sub>Add to Home Screen</sub> |
+| [**ZIP (19.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-windows-x64.zip)<br /><sub>Windows 10/11</sub> | [**APK (37.7 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-android-arm64.apk)<br /><sub>Android 8+</sub> | [**DMG (17.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-macos-arm64.dmg)<br /><sub>M1–M4 Mac</sub> | [**TAR.GZ (25.6 MB)**](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-linux-x64.tar.gz)<br /><sub>64-bit Linux</sub> | [**Open Web App**](https://bilvro.vercel.app/send)<br /><sub>Add to Home Screen</sub> |
 
 [Website](https://bilvro.vercel.app/) • [All Releases](https://github.com/Mohammadhabibullah0070/bilvro/releases) • [Report an Issue](https://github.com/Mohammadhabibullah0070/bilvro/issues)
 
@@ -72,22 +72,22 @@ No accounts. No ads. No cloud uploads. Just pick a file and send.
 ## How to install
 
 ### Windows (`Bilvro-windows-x64.zip`)
-1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-windows-x64.zip)** (19.7 MB).
+1. Download **[Bilvro-windows-x64.zip](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-windows-x64.zip)** (19.7 MB).
 2. Right-click the ZIP → **Extract All…**, then double-click `lan-transfer-app.exe`.
 3. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway** (this release isn't code-signed yet).
 
 ### Android (`Bilvro-android-arm64.apk`)
-1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-android-arm64.apk)** (37.7 MB).
+1. Download **[Bilvro-android-arm64.apk](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-android-arm64.apk)** (37.7 MB).
 2. Tap the downloaded APK to install. If prompted, enable **Allow from this source**.
 3. Open **Bilvro** and allow the Wi-Fi / notification permissions. To pick where received files go, open **More → Save to → Change**.
 
 ### macOS (`Bilvro-macos-arm64.dmg`)
-1. Download **[Bilvro-macos-arm64.dmg](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-macos-arm64.dmg)** (17.6 MB, Apple Silicon M1–M4).
+1. Download **[Bilvro-macos-arm64.dmg](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-macos-arm64.dmg)** (17.6 MB, Apple Silicon M1–M4).
 2. Open the DMG and drag **Bilvro** into **Applications**.
 3. First launch only: if macOS Gatekeeper warns you, go to **System Settings → Privacy & Security → Open Anyway**.
 
 ### Linux (`Bilvro-linux-x64.tar.gz`)
-1. Download **[Bilvro-linux-x64.tar.gz](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.1/Bilvro-linux-x64.tar.gz)** (25.6 MB).
+1. Download **[Bilvro-linux-x64.tar.gz](https://github.com/Mohammadhabibullah0070/bilvro/releases/download/v0.5.2/Bilvro-linux-x64.tar.gz)** (25.6 MB).
 2. Extract it and run `./bilvro` inside the extracted folder.
 
 ### iPhone & iPad (Installable Web App / PWA)

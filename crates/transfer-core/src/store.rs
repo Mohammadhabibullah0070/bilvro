@@ -400,6 +400,55 @@ impl TransferStore {
         Ok(())
     }
 
+    /// Persist a batch of verified chunks and optionally update `bytes_verified` in one transaction.
+    pub fn record_entry_verified_chunks_batch(
+        &self,
+        transfer_id: &str,
+        entry_id: u64,
+        chunks: &[(u64, u64, u32, [u8; 32])],
+        bytes_delta: u64,
+    ) -> Result<()> {
+        if chunks.is_empty() && bytes_delta == 0 {
+            return Ok(());
+        }
+        let now = now_unix_secs();
+        let eid = i64::try_from(entry_id).unwrap_or(i64::MAX);
+        let mut conn = self.lock_conn()?;
+        let tx = conn.transaction()?;
+        if !chunks.is_empty() {
+            let mut stmt = tx.prepare_cached(
+                "INSERT OR REPLACE INTO verified_chunks (
+                     transfer_id, entry_id, chunk_index, offset_bytes, length_bytes, chunk_blake3, verified_at
+                 )
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            )?;
+            for (chunk_index, offset_bytes, length_bytes, chunk_blake3) in chunks {
+                let idx_i64 = i64::try_from(*chunk_index).unwrap_or(i64::MAX);
+                let off_i64 = i64::try_from(*offset_bytes).unwrap_or(i64::MAX);
+                stmt.execute(params![
+                    transfer_id,
+                    eid,
+                    idx_i64,
+                    off_i64,
+                    i64::from(*length_bytes),
+                    chunk_blake3.as_slice(),
+                    now
+                ])?;
+            }
+        }
+        if bytes_delta > 0 {
+            let d = i64::try_from(bytes_delta).unwrap_or(i64::MAX);
+            tx.execute(
+                "UPDATE transfers
+                 SET bytes_verified = bytes_verified + ?2, updated_at = ?3
+                 WHERE transfer_id = ?1",
+                params![transfer_id, d, now],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn set_state(&self, transfer_id: &str, state: &str) -> Result<()> {
         let now = now_unix_secs();
         let completed_at = if state == "completed" { Some(now) } else { None };

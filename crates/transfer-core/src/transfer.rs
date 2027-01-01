@@ -1132,6 +1132,11 @@ where
                 )
                 .await?;
 
+                let mut cbuf: Vec<u8> = Vec::new();
+                let mut pending_chunks: Vec<(u64, u64, u32, [u8; 32])> = Vec::with_capacity(16);
+                let mut pending_bytes: u64 = 0;
+                const CHECKPOINT_BATCH_CHUNKS: usize = 16;
+
                 let file_blake3 = loop {
                     match read_frame_with_limit(recv, config.max_frame_payload_len).await? {
                         ControlMessage::ChunkHeader {
@@ -1141,7 +1146,10 @@ where
                             chunk_blake3,
                             ..
                         } => {
-                            let mut cbuf = vec![0u8; length as usize];
+                            let len_usize = length as usize;
+                            if cbuf.len() != len_usize {
+                                cbuf.resize(len_usize, 0);
+                            }
                             recv.read_exact(&mut cbuf).await.map_err(|e| {
                                 CoreError::Transport(format!("stream read failed: {e}"))
                             })?;
@@ -1149,16 +1157,19 @@ where
                             if ok {
                                 part_file.seek(SeekFrom::Start(offset)).await?;
                                 part_file.write_all(&cbuf).await?;
-                                part_file.flush().await?;
-                                store.record_entry_verified_chunk(
-                                    &transfer_id,
-                                    entry_id,
-                                    chunk_index,
-                                    offset,
-                                    length,
-                                    &chunk_blake3,
-                                )?;
-                                store.add_verified_bytes(&transfer_id, u64::from(length))?;
+                                pending_chunks.push((chunk_index, offset, length, chunk_blake3));
+                                pending_bytes = pending_bytes.saturating_add(u64::from(length));
+                                if pending_chunks.len() >= CHECKPOINT_BATCH_CHUNKS {
+                                    part_file.flush().await?;
+                                    store.record_entry_verified_chunks_batch(
+                                        &transfer_id,
+                                        entry_id,
+                                        &pending_chunks,
+                                        pending_bytes,
+                                    )?;
+                                    pending_chunks.clear();
+                                    pending_bytes = 0;
+                                }
                                 chunks_transferred += 1;
                                 if let Some(idx) = cur_file_idx {
                                     reporter.add_file_bytes(idx, u64::from(length));
@@ -1225,6 +1236,17 @@ where
                                 if let Some(idx) = cur_file_idx
                                     && ctrl.is_file_paused(idx)
                                 {
+                                    if !pending_chunks.is_empty() || pending_bytes > 0 {
+                                        let _ = part_file.flush().await;
+                                        let _ = store.record_entry_verified_chunks_batch(
+                                            &transfer_id,
+                                            entry_id,
+                                            &pending_chunks,
+                                            pending_bytes,
+                                        );
+                                        pending_chunks.clear();
+                                        pending_bytes = 0;
+                                    }
                                     let _ = write_frame(
                                         send,
                                         &ControlMessage::DeferFile {
@@ -1274,6 +1296,17 @@ where
                                 ctrl.pause_file(didx);
                             }
                             if Some(didx) == cur_file_idx {
+                                if !pending_chunks.is_empty() || pending_bytes > 0 {
+                                    let _ = part_file.flush().await;
+                                    let _ = store.record_entry_verified_chunks_batch(
+                                        &transfer_id,
+                                        entry_id,
+                                        &pending_chunks,
+                                        pending_bytes,
+                                    );
+                                    pending_chunks.clear();
+                                    pending_bytes = 0;
+                                }
                                 let prev_done = reporter.files.get(didx).map(|f| f.bytes_done).unwrap_or(0);
                                 reporter.update_file(didx, prev_done, "paused");
                                 reporter.emit(TransferState::Transferring, &rel_display, true);
@@ -1340,6 +1373,14 @@ where
                 };
 
                 part_file.sync_all().await?;
+                if !pending_chunks.is_empty() || pending_bytes > 0 {
+                    store.record_entry_verified_chunks_batch(
+                        &transfer_id,
+                        entry_id,
+                        &pending_chunks,
+                        pending_bytes,
+                    )?;
+                }
                 drop(part_file);
 
                 let actual_full = hash_file_blake3(&part_path).await?;
@@ -1660,6 +1701,9 @@ pub async fn recv_file_quic(
     .await?;
 
     let mut written_chunks: u64 = 0;
+    let mut buf: Vec<u8> = Vec::new();
+    let mut pending_chunks: Vec<(u64, u64, u32, [u8; 32])> = Vec::with_capacity(16);
+    const SINGLE_CHECKPOINT_BATCH: usize = 16;
     let file_blake3 = loop {
         match read_frame_with_limit(&mut recv, crate::MAX_FRAME_PAYLOAD_LEN).await? {
             ControlMessage::ChunkHeader {
@@ -1669,7 +1713,10 @@ pub async fn recv_file_quic(
                 chunk_blake3,
                 ..
             } => {
-                let mut buf = vec![0u8; length as usize];
+                let len_usize = length as usize;
+                if buf.len() != len_usize {
+                    buf.resize(len_usize, 0);
+                }
                 recv.read_exact(&mut buf)
                     .await
                     .map_err(|e| CoreError::Transport(format!("stream read failed: {e}")))?;
@@ -1678,14 +1725,17 @@ pub async fn recv_file_quic(
                 if ok {
                     part_file.seek(SeekFrom::Start(offset)).await?;
                     part_file.write_all(&buf).await?;
-                    part_file.flush().await?;
-                    store.record_verified_chunk(
-                        &transfer_id,
-                        chunk_index,
-                        offset,
-                        length,
-                        &chunk_blake3,
-                    )?;
+                    pending_chunks.push((chunk_index, offset, length, chunk_blake3));
+                    if pending_chunks.len() >= SINGLE_CHECKPOINT_BATCH {
+                        part_file.flush().await?;
+                        store.record_entry_verified_chunks_batch(
+                            &transfer_id,
+                            0,
+                            &pending_chunks,
+                            0,
+                        )?;
+                        pending_chunks.clear();
+                    }
                     written_chunks += 1;
                 }
                 write_frame(
@@ -1713,6 +1763,9 @@ pub async fn recv_file_quic(
     };
 
     part_file.sync_all().await?;
+    if !pending_chunks.is_empty() {
+        store.record_entry_verified_chunks_batch(&transfer_id, 0, &pending_chunks, 0)?;
+    }
     drop(part_file);
 
     let actual_full = hash_file_blake3(&part_path).await?;
